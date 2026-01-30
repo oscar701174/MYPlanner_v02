@@ -59,7 +59,7 @@ final class PracticeResultTests: XCTestCase {
             word: nil
         )
 
-        result.pronunciationScore = PronunciationScore(
+        result.pronunciationScore = LocalPronunciationScore(
             overallScore: 85,
             accuracyScore: 88,
             fluencyScore: 82,

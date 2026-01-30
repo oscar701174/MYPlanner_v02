@@ -25,12 +25,12 @@ final class ScoringServiceTests: XCTestCase {
     }
 
     func testCalculateScore_withPerfectMatch_returnsHighScore() {
-        let recognitionResult = SpeechRecognitionResult(
+        let recognitionResult = LocalSpeechResult(
             transcription: "Hello world",
             confidence: 0.95,
             segments: [
-                SpeechSegment(text: "Hello", confidence: 0.95, timestamp: 0, duration: 0.5),
-                SpeechSegment(text: "world", confidence: 0.95, timestamp: 0.5, duration: 0.5)
+                LocalSpeechSegment(text: "Hello", confidence: 0.95, timestamp: 0, duration: 0.5),
+                LocalSpeechSegment(text: "world", confidence: 0.95, timestamp: 0.5, duration: 0.5)
             ],
             isFinal: true
         )
@@ -46,12 +46,12 @@ final class ScoringServiceTests: XCTestCase {
     }
 
     func testCalculateScore_withPartialMatch_returnsMediumScore() {
-        let recognitionResult = SpeechRecognitionResult(
+        let recognitionResult = LocalSpeechResult(
             transcription: "Hello there",
             confidence: 0.8,
             segments: [
-                SpeechSegment(text: "Hello", confidence: 0.9, timestamp: 0, duration: 0.5),
-                SpeechSegment(text: "there", confidence: 0.7, timestamp: 0.5, duration: 0.5)
+                LocalSpeechSegment(text: "Hello", confidence: 0.9, timestamp: 0, duration: 0.5),
+                LocalSpeechSegment(text: "there", confidence: 0.7, timestamp: 0.5, duration: 0.5)
             ],
             isFinal: true
         )
@@ -68,12 +68,12 @@ final class ScoringServiceTests: XCTestCase {
     }
 
     func testCalculateScore_withNoMatch_returnsLowScore() {
-        let recognitionResult = SpeechRecognitionResult(
+        let recognitionResult = LocalSpeechResult(
             transcription: "Goodbye everyone",
             confidence: 0.9,
             segments: [
-                SpeechSegment(text: "Goodbye", confidence: 0.9, timestamp: 0, duration: 0.5),
-                SpeechSegment(text: "everyone", confidence: 0.9, timestamp: 0.5, duration: 0.5)
+                LocalSpeechSegment(text: "Goodbye", confidence: 0.9, timestamp: 0, duration: 0.5),
+                LocalSpeechSegment(text: "everyone", confidence: 0.9, timestamp: 0.5, duration: 0.5)
             ],
             isFinal: true
         )
@@ -90,13 +90,13 @@ final class ScoringServiceTests: XCTestCase {
     // MARK: - Word Score Tests
 
     func testWordScores_matchExpectedWordCount() {
-        let recognitionResult = SpeechRecognitionResult(
+        let recognitionResult = LocalSpeechResult(
             transcription: "One two three",
             confidence: 0.9,
             segments: [
-                SpeechSegment(text: "One", confidence: 0.9, timestamp: 0, duration: 0.3),
-                SpeechSegment(text: "two", confidence: 0.9, timestamp: 0.3, duration: 0.3),
-                SpeechSegment(text: "three", confidence: 0.9, timestamp: 0.6, duration: 0.3)
+                LocalSpeechSegment(text: "One", confidence: 0.9, timestamp: 0, duration: 0.3),
+                LocalSpeechSegment(text: "two", confidence: 0.9, timestamp: 0.3, duration: 0.3),
+                LocalSpeechSegment(text: "three", confidence: 0.9, timestamp: 0.6, duration: 0.3)
             ],
             isFinal: true
         )
@@ -113,12 +113,12 @@ final class ScoringServiceTests: XCTestCase {
     // MARK: - Feedback Tests
 
     func testFeedback_highScore_containsPositiveFeedback() {
-        let recognitionResult = SpeechRecognitionResult(
+        let recognitionResult = LocalSpeechResult(
             transcription: "Hello world",
             confidence: 0.98,
             segments: [
-                SpeechSegment(text: "Hello", confidence: 0.98, timestamp: 0, duration: 0.4),
-                SpeechSegment(text: "world", confidence: 0.98, timestamp: 0.4, duration: 0.4)
+                LocalSpeechSegment(text: "Hello", confidence: 0.98, timestamp: 0, duration: 0.4),
+                LocalSpeechSegment(text: "world", confidence: 0.98, timestamp: 0.4, duration: 0.4)
             ],
             isFinal: true
         )
