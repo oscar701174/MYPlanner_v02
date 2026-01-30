@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		552633A42F2CAB2B004E0416 /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = 55WHISPER012F300000000002 /* WhisperKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		552631822F2AEFC6004E0416 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				552633A42F2CAB2B004E0416 /* WhisperKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = MYPlanner_v02;
 			packageProductDependencies = (
+				55WHISPER012F300000000002 /* WhisperKit */,
 			);
 			productName = MYPlanner_v02;
 			productReference = 552631722F2AEFC4004E0416 /* MYPlanner_v02.app */;
@@ -195,6 +201,9 @@
 			);
 			mainGroup = 552631692F2AEFC4004E0416;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				55WHISPER012F300000000001 /* XCRemoteSwiftPackageReference "WhisperKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 552631732F2AEFC4004E0416 /* Products */;
 			projectDirPath = "";
@@ -582,6 +591,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		55WHISPER012F300000000001 /* XCRemoteSwiftPackageReference "WhisperKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/argmaxinc/WhisperKit.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.15.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		55WHISPER012F300000000002 /* WhisperKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 55WHISPER012F300000000001 /* XCRemoteSwiftPackageReference "WhisperKit" */;
+			productName = WhisperKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 5526316A2F2AEFC4004E0416 /* Project object */;
 }

@@ -1,0 +1,555 @@
+================================================================================
+                        MYPlanner v2.0 - FIGMA DESIGN EXPORT
+================================================================================
+
+Document: Page 1
+Total Frames: 3
+Export Date: 2026-01-29
+
+================================================================================
+                              DESIGN TOKENS
+================================================================================
+
+COLORS
+------
+Background (Dark Navy)    : #0D1B2A    RGB(13, 27, 42)
+Card Background           : #1B263B    RGB(27, 38, 59)
+Primary Accent (Cyan)     : #00D4FF    RGB(0, 212, 255)
+Secondary Accent (Mint)   : #00F5D4    RGB(0, 245, 212)
+Warning (Yellow)          : #FFCC33    RGB(255, 204, 51)
+Error/Recording (Red)     : #FF5A5A    RGB(255, 90, 90)
+Text Primary (White)      : #FFFFFF    RGB(255, 255, 255)
+Text Secondary            : #E0E1DD    RGB(224, 225, 221)
+Text Muted (Gray)         : #778DA9    RGB(119, 141, 169)
+Stroke Dark               : #24324A    RGB(36, 50, 74)
+Stroke Accent             : #0080CC    RGB(0, 128, 204)
+
+WAVEFORM COLORS (Yellow-Orange Gradient)
+----------------------------------------
+#FFCC33, #FFCC40, #FFBF33, #FFBF26, #FFB226
+#FFA61A, #FF991A, #FF8C14, #FF800D, #FF7305
+
+TYPOGRAPHY (Inter Font Family)
+------------------------------
+Title:      Bold (700)      28px    Line Height: 33.89px
+Heading:    Semi Bold (600) 22px    Line Height: 26.63px
+Subheading: Semi Bold (600) 17px    Line Height: 20.57px
+Body:       Regular (400)   16px    Line Height: 19.36px
+Caption:    Regular (400)   14px    Line Height: 16.94px
+Small:      Regular (400)   12px    Line Height: 14.52px
+Button:     Semi Bold (600) 14-17px Line Height: 16.94-20.57px
+
+CORNER RADIUS
+-------------
+Cards:      16px
+Buttons:    12-16px
+Sections:   12px
+
+================================================================================
+                    FRAME 1: PRACTICE SCREEN - RECORDING
+================================================================================
+
+Frame ID: 10:2
+Position: x=0, y=0
+Size: 393 x 852 px
+Background: #0D1B2A
+
+STRUCTURE:
+----------
+
+[StatusBar] (FRAME)
+  - ID: 11:94
+  - Position: (0, 0)
+  - Size: 393 x 44 px
+  - Fill: #0D1B2A
+  - Children:
+    [Time] (TEXT) "9:41"
+      - Position: (24, 12)
+      - Size: 32 x 18 px
+      - Color: #FFFFFF
+      - Font: Inter Semi Bold 15px
+
+[Cancel] (TEXT)
+  - ID: 11:86
+  - Position: (24, 55)
+  - Size: 56 x 21 px
+  - Color: #00D4FF
+  - Font: Inter Regular 17px
+  - Text: "Cancel"
+
+[Close Button] (TEXT)
+  - ID: 11:101
+  - Position: (350, 60)
+  - Size: 18 x 24 px
+  - Color: #778DA9
+  - Font: Inter Regular 20px
+  - Text: "✕"
+
+[Instruction Label] (TEXT)
+  - ID: 10:5
+  - Position: (120, 100)
+  - Size: 110 x 17 px
+  - Color: #778DA9
+  - Font: Inter Bold 14px
+  - Text: "Say this phrase:"
+
+[Main Phrase] (TEXT)
+  - ID: 10:6
+  - Position: (70, 130)
+  - Size: 252 x 27 px
+  - Color: #E0E1DD
+  - Font: Inter Semi Bold 22px
+  - Text: "Prepare for the meeting"
+
+[Phonetic Guide] (TEXT)
+  - ID: 10:7
+  - Position: (80, 165)
+  - Size: 204 x 19 px
+  - Color: #778DA9
+  - Font: Inter Regular 16px
+  - Text: "pre-PARE for the MEET-ing"
+
+[Avatar] (RECTANGLE - IMAGE)
+  - ID: 15:129
+  - Position: (146, 250)
+  - Size: 100 x 100 px
+  - Fill: Image (avatar.png)
+
+[SoundwaveVisualizer] (FRAME)
+  - ID: 10:8
+  - Position: (24, 380)
+  - Size: 345 x 100 px
+  - Fill: #1B263B
+  - Corner Radius: 16px
+  - Children: 33 bars (bar1 - bar33)
+    - Bar Width: 3px
+    - Bar Heights: 20-100px (varies)
+    - Bar Spacing: ~10px
+    - Colors: Yellow (#FFCC33) to Orange (#FF7305) gradient
+
+WAVEFORM BARS DETAIL:
+  bar1:  (40, 430)   3x20   #FFCC33
+  bar2:  (45, 420)   3x40   #FFB226
+  bar3:  (50, 405)   3x70   #FF991A
+  bar4:  (55, 395)   3x90   #FF800D
+  bar5:  (60, 410)   3x60   #FF8C14
+  bar6:  (65, 400)   3x80   #FF991A
+  bar7:  (70, 415)   3x50   #FFA61A
+  bar8:  (75, 390)   3x100  #FF800D
+  bar9:  (80, 405)   3x70   #FF8C14
+  bar10: (85, 425)   3x30   #FFBF26
+  bar11: (94, 415)   3x50   #FF991A
+  bar12: (104, 400)  3x80   #FF800D
+  bar13: (114, 410)  3x60   #FF8C14
+  bar14: (124, 395)  3x90   #FF800D
+  bar15: (134, 405)  3x70   #FF7305
+  bar16: (144, 420)  3x40   #FF991A
+  bar17: (154, 390)  3x100  #FF800D
+  bar18: (164, 405)  3x70   #FF8C14
+  bar19: (174, 415)  3x50   #FFA61A
+  bar20: (184, 400)  3x80   #FF800D
+  bar21: (194, 395)  3x90   #FF7305
+  bar22: (204, 410)  3x60   #FF8C14
+  bar23: (244, 415)  3x50   #FF991A
+  bar24: (254, 400)  3x80   #FF800D
+  bar25: (264, 410)  3x60   #FF8C14
+  bar26: (274, 395)  3x90   #FF7305
+  bar27: (284, 405)  3x70   #FF800D
+  bar28: (294, 420)  3x40   #FFA61A
+  bar29: (304, 400)  3x80   #FF800D
+  bar30: (314, 410)  3x60   #FF991A
+  bar31: (324, 420)  3x40   #FFB226
+  bar32: (334, 425)  3x30   #FFBF33
+  bar33: (344, 430)  3x20   #FFCC40
+
+[RecordButton] (ELLIPSE)
+  - ID: 10:19
+  - Position: (106, 510)
+  - Size: 180 x 56 px
+  - Fill: #FF5A5A
+
+[RecordIcon] (ELLIPSE)
+  - ID: 11:93
+  - Position: (120, 524)
+  - Size: 12 x 12 px
+  - Fill: #FFFFFF
+
+[Stop Recording Label] (TEXT)
+  - ID: 10:21
+  - Position: (140, 528)
+  - Size: 106 x 17 px
+  - Color: #FFFFFF
+  - Font: Inter Bold 14px
+  - Text: "Stop Recording"
+
+[Hold to record] (TEXT)
+  - ID: 10:20
+  - Position: (140, 580)
+  - Size: 109 x 19 px
+  - Color: #778DA9
+  - Font: Inter Regular 16px
+  - Text: "Hold to record"
+
+[TabBar] (FRAME)
+  - ID: 15:132
+  - Position: (0, 768)
+  - Size: 393 x 84 px
+  - Fill: #1B263B
+  - Children:
+    [Home Label] (TEXT) "Home"
+      - Position: (40, 803), Color: #778DA9 (inactive)
+    [Practice Label] (TEXT) "Practice"
+      - Position: (120, 803), Color: #00D4FF (active)
+    [Progress Label] (TEXT) "Progress"
+      - Position: (200, 803), Color: #778DA9 (inactive)
+    [HomeRoof] (POLYGON) - House icon roof
+      - Position: (40, 778), Size: 20x10, Color: #778DA9
+    [HomeBase] (RECTANGLE) - House icon base
+      - Position: (43, 788), Size: 14x12, Color: #778DA9
+    [MicHead] (ELLIPSE) - Microphone icon head
+      - Position: (124, 778), Size: 12x14, Color: #00D4FF
+    [MicStand] (RECTANGLE) - Microphone icon stand
+      - Position: (128, 792), Size: 4x8, Color: #00D4FF
+    [ChartBar1] (RECTANGLE) - Chart icon bar 1
+      - Position: (200, 792), Size: 5x8, Color: #778DA9
+    [ChartBar2] (RECTANGLE) - Chart icon bar 2
+      - Position: (207, 786), Size: 5x14, Color: #778DA9
+    [ChartBar3] (RECTANGLE) - Chart icon bar 3
+      - Position: (214, 780), Size: 5x20, Color: #778DA9
+
+================================================================================
+                         FRAME 2: RESULT SCREEN
+================================================================================
+
+Frame ID: 10:3
+Position: x=450, y=0
+Size: 393 x 852 px
+Background: #0D1B2A
+
+STRUCTURE:
+----------
+
+[StatusBar] (FRAME)
+  - ID: 11:95
+  - Position: (450, 0)
+  - Size: 393 x 44 px
+  - Fill: #0D1B2A
+  - Children:
+    [Time] (TEXT) "9:41"
+      - Position: (474, 12)
+      - Color: #FFFFFF
+      - Font: Inter Semi Bold 15px
+
+[Result Title] (TEXT)
+  - ID: 10:22
+  - Position: (474, 60)
+  - Size: 87 x 34 px
+  - Color: #FFFFFF
+  - Font: Inter Bold 28px
+  - Text: "Result"
+
+[Close Button] (TEXT)
+  - ID: 11:87
+  - Position: (800, 60)
+  - Size: 18 x 24 px
+  - Color: #778DA9
+  - Font: Inter Regular 20px
+  - Text: "✕"
+
+[ScoreCircle-Track] (ELLIPSE)
+  - ID: 10:23
+  - Position: (566, 130)
+  - Size: 160 x 160 px
+  - Fill: #1B263B
+  - Stroke: #24324A
+
+[ScoreCircle-Progress] (ELLIPSE)
+  - ID: 10:24
+  - Position: (566, 130)
+  - Size: 160 x 160 px
+  - Fill: Transparent
+  - Stroke: #00D4FF (Cyan)
+
+[ScoreCircle-Green] (ELLIPSE)
+  - ID: 11:109
+  - Position: (571, 135) [relative adjusted]
+  - Size: 150 x 150 px
+  - Fill: Transparent
+  - Stroke: #00F5D4 (Mint)
+
+[ScoreCircle-Yellow] (ELLIPSE)
+  - ID: 11:110
+  - Position: (561, 125) [relative adjusted]
+  - Size: 170 x 170 px
+  - Fill: Transparent
+  - Stroke: #FFCC33 (Yellow)
+
+[Score] (TEXT)
+  - ID: 10:25
+  - Position: (608, 190)
+  - Size: 74 x 41 px
+  - Color: #FFFFFF
+  - Font: Inter Bold 34px
+  - Text: "92%"
+
+[Fluency] (TEXT)
+  - ID: 10:26
+  - Position: (590, 240)
+  - Size: 52 x 17 px
+  - Color: #00F5D4
+  - Font: Inter Regular 14px
+  - Text: "Fluency"
+
+[Accuracy] (TEXT)
+  - ID: 11:108
+  - Position: (660, 240)
+  - Size: 62 x 17 px
+  - Color: #00F5D4
+  - Font: Inter Regular 14px
+  - Text: "Accuracy"
+
+[StressComparisonCard] (FRAME)
+  - ID: 10:27
+  - Position: (474, 320)
+  - Size: 345 x 180 px
+  - Fill: #1B263B
+  - Corner Radius: 12px
+  - Children:
+    [Title] "Stress Pattern Comparison"
+      - Position: (490, 336), Color: #FFFFFF, Font: Inter Semi Bold 16px
+    [Expected Label] "Expected"
+      - Position: (490, 370), Color: #778DA9, Font: Inter Regular 12px
+    [Your Speech Label] "Your speech"
+      - Position: (490, 430), Color: #778DA9, Font: Inter Regular 12px
+
+STRESS BARS - EXPECTED:
+  stress-expected-1: (574, 380)  20x8   #00D4FF
+  stress-expected-2: (604, 372)  20x32  #00D4FF
+  stress-expected-3: (634, 380)  20x8   #00D4FF
+  stress-expected-4: (664, 380)  20x8   #00D4FF
+  stress-expected-5: (694, 372)  20x32  #FFCC33
+  stress-expected-6: (724, 380)  20x8   #00D4FF
+
+STRESS BARS - YOUR SPEECH:
+  stress-actual-1: (574, 450)  20x8   #00F5D4
+  stress-actual-2: (604, 442)  20x24  #FF9933
+  stress-actual-3: (634, 446)  20x16  #FF8500
+  stress-actual-4: (664, 450)  20x8   #00F5D4
+  stress-actual-5: (694, 434)  20x32  #FFCC33
+  stress-actual-6: (724, 450)  20x8   #00F5D4
+
+[Word by word] (TEXT)
+  - ID: 11:92
+  - Position: (474, 490)
+  - Size: 92 x 17 px
+  - Color: #778DA9
+  - Font: Inter Regular 14px
+  - Text: "Word by word"
+
+WORD CHIPS:
+  [Prepare] - Position: (474, 520), Color: #00D4FF
+  [for]     - Position: (550, 520), Color: #FFCC33
+  [the]     - Position: (590, 520), Color: #FF804D
+  [meeting] - Position: (630, 520), Color: #00F5D4
+
+[TryAgainButton] (FRAME)
+  - ID: 10:47
+  - Position: (474, 580)
+  - Size: 345 x 56 px
+  - Fill: #1B263B
+  - Stroke: #00D4FF
+  - Corner Radius: 12px
+  - Children:
+    [Try Again] (TEXT)
+      - Position: (604, 598)
+      - Color: #00D4FF
+      - Font: Inter Semi Bold 17px
+
+[DoneButton] (FRAME)
+  - ID: 10:48
+  - Position: (474, 650)
+  - Size: 345 x 56 px
+  - Fill: #00D4FF
+  - Corner Radius: 12px
+  - Children:
+    [Done] (TEXT)
+      - Position: (629, 668)
+      - Color: #0D1B2A
+      - Font: Inter Semi Bold 17px
+
+================================================================================
+                          FRAME 3: HOME SCREEN
+================================================================================
+
+Frame ID: 10:4
+Position: x=900, y=0
+Size: 393 x 852 px
+Background: #0D1B2A
+
+STRUCTURE:
+----------
+
+[StatusBar] (FRAME)
+  - ID: 11:96
+  - Position: (900, 0)
+  - Size: 393 x 44 px
+  - Fill: #0D1B2A
+  - Children:
+    [Time] (TEXT) "9:41"
+      - Position: (924, 12)
+      - Color: #FFFFFF
+      - Font: Inter Semi Bold 15px
+
+[Home Title] (TEXT)
+  - ID: 11:100
+  - Position: (924, 50)
+  - Size: 49 x 21 px
+  - Color: #FFFFFF
+  - Font: Inter Semi Bold 17px
+  - Text: "Home"
+
+[Greeting] (TEXT)
+  - ID: 10:51
+  - Position: (924, 75)
+  - Size: 325 x 34 px
+  - Color: #FFFFFF
+  - Font: Inter Bold 28px
+  - Text: "Good morning, Oscar 👋"
+
+[Subtitle] (TEXT)
+  - ID: 10:52
+  - Position: (924, 110)
+  - Size: 197 x 24 px
+  - Color: #E0E1DD
+  - Font: Inter Semi Bold 20px
+  - Text: "Today's expressions"
+
+[ExpressionCard1] (FRAME)
+  - ID: 10:53
+  - Position: (924, 140)
+  - Size: 345 x 180 px
+  - Fill: #1B263B
+  - Stroke: #0080CC (30% opacity)
+  - Corner Radius: 16px
+  - Children:
+    [Meeting Title] (TEXT) "09:00 Team Meeting"
+      - Position: (940, 156)
+      - Color: #FFFFFF
+      - Font: Inter Semi Bold 17px
+    [Meeting Subtitle] (TEXT) "Prepare for the meeting"
+      - Position: (940, 185)
+      - Color: #778DA9
+      - Font: Inter Regular 14px
+    [Tag] (TEXT) "Business"
+      - Position: (940, 220)
+      - Color: #00D4FF
+      - Font: Inter Regular 12px
+    [PracticeButton] (FRAME)
+      - Position: (940, 270)
+      - Size: 90 x 32 px
+      - Fill: #00D4FF
+      - Corner Radius: 16px
+      - Children:
+        [Practice] (TEXT)
+          - Position: (958, 278)
+          - Color: #0D1B2A
+          - Font: Inter Semi Bold 14px
+    [Avatar] (RECTANGLE - IMAGE)
+      - ID: 15:131
+      - Position: (1154, 180) [x=230, y=40 relative to card]
+      - Size: 100 x 100 px
+      - Fill: Image (avatar.png)
+
+[CalendarSection] (FRAME)
+  - ID: 11:102
+  - Position: (924, 340)
+  - Size: 345 x 56 px
+  - Fill: #1B263B
+  - Corner Radius: 12px
+  - Children:
+    [Calendar] (TEXT) "📅  Calendar"
+      - Position: (940, 358)
+      - Color: #FFFFFF
+      - Font: Inter Medium 16px
+    [Arrow] (TEXT) "›"
+      - Position: (1234, 358)
+      - Color: #778DA9
+      - Font: Inter Regular 20px
+
+[WordsSection] (FRAME)
+  - ID: 11:103
+  - Position: (924, 410)
+  - Size: 345 x 56 px
+  - Fill: #1B263B
+  - Corner Radius: 12px
+  - Children:
+    [Words] (TEXT) "📝  Words"
+      - Position: (940, 428)
+      - Color: #FFFFFF
+      - Font: Inter Medium 16px
+    [Arrow] (TEXT) "›"
+      - Position: (1234, 428)
+      - Color: #778DA9
+      - Font: Inter Regular 20px
+
+[TabBar] (FRAME)
+  - ID: 10:65
+  - Position: (900, 768)
+  - Size: 393 x 84 px
+  - Fill: #1B263B
+  - Children:
+    [Home Label] (TEXT) "Home"
+      - Position: (940, 803), Color: #00D4FF (active)
+    [Practice Label] (TEXT) "Practice"
+      - Position: (1020, 803), Color: #778DA9 (inactive)
+    [Progress Label] (TEXT) "Progress"
+      - Position: (1100, 803), Color: #778DA9 (inactive)
+    [HomeRoof] (POLYGON) - House icon roof
+      - Position: (940, 778), Size: 20x10, Color: #00D4FF
+    [HomeBase] (RECTANGLE) - House icon base
+      - Position: (943, 788), Size: 14x12, Color: #00D4FF
+    [MicHead] (ELLIPSE) - Microphone icon head
+      - Position: (1024, 778), Size: 12x14, Color: #778DA9
+    [MicStand] (RECTANGLE) - Microphone icon stand
+      - Position: (1028, 792), Size: 4x8, Color: #778DA9
+    [ChartBar1] (RECTANGLE) - Chart icon bar 1
+      - Position: (1100, 792), Size: 5x8, Color: #778DA9
+    [ChartBar2] (RECTANGLE) - Chart icon bar 2
+      - Position: (1107, 786), Size: 5x14, Color: #778DA9
+    [ChartBar3] (RECTANGLE) - Chart icon bar 3
+      - Position: (1114, 780), Size: 5x20, Color: #778DA9
+
+================================================================================
+                              TAB BAR ICONS
+================================================================================
+
+HOME ICON (House Shape)
+-----------------------
+- Roof: Regular Polygon (3 sides/triangle)
+  - Size: 20 x 10 px
+- Base: Rectangle
+  - Size: 14 x 12 px
+- Active Color: #00D4FF (Cyan)
+- Inactive Color: #778DA9 (Gray)
+
+PRACTICE ICON (Microphone Shape)
+--------------------------------
+- Head: Ellipse
+  - Size: 12 x 14 px
+- Stand: Rectangle
+  - Size: 4 x 8 px
+- Active Color: #00D4FF (Cyan)
+- Inactive Color: #778DA9 (Gray)
+
+PROGRESS ICON (Bar Chart Shape)
+-------------------------------
+- Bar 1: Rectangle, Size: 5 x 8 px (shortest)
+- Bar 2: Rectangle, Size: 5 x 14 px (medium)
+- Bar 3: Rectangle, Size: 5 x 20 px (tallest)
+- Bar Spacing: 7px
+- Active Color: #00D4FF (Cyan)
+- Inactive Color: #778DA9 (Gray)
+
+================================================================================
+                                  END OF EXPORT
+================================================================================
