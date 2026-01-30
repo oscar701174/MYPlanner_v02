@@ -18,7 +18,7 @@ struct MyWordsScreen: View {
     @State private var showAddWordSheet = false
     @State private var showPracticeScreen = false
     @State private var selectedWord: Word?
-    @State private var practiceTab: Tab = .practice
+    @State private var practiceTab: Tab = .myExpressions
 
     private var filteredWords: [Word] {
         var result = words

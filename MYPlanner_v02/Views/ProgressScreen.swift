@@ -23,10 +23,7 @@ struct ProgressScreen: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Status Bar
-                StatusBarView()
-                    .accessibilityIdentifier(ProgressScreenIdentifiers.statusBar)
-
+                // Content (iOS provides the status bar)
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 24) {
                         // Header

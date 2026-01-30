@@ -14,6 +14,7 @@ struct PracticeScreen: View {
     @State private var showResult = false
     @State private var showPermissionAlert = false
     @State private var practiceResult: PracticeResult?
+    @State private var isButtonPressed = false
 
     // Computed properties for safe access
     private var isRecording: Bool {
@@ -31,13 +32,25 @@ struct PracticeScreen: View {
     // Optional word to practice (if nil, uses default phrase)
     var word: Word?
 
-    // Phrase data (uses word if provided, otherwise defaults)
+    // Optional expression to practice (from Schedule)
+    var expression: Expression?
+
+    // Phrase data (uses expression > word > default)
     private var phrase: String {
-        word?.expression ?? "Prepare for the meeting"
+        if let expression = expression {
+            return expression.english
+        }
+        return word?.expression ?? "Prepare for the meeting"
     }
 
     private var phonetic: String {
-        word?.phonetic.isEmpty == false ? word!.phonetic : "pre-PARE for the MEET-ing"
+        if let expression = expression {
+            return expression.formattedAccent
+        }
+        if let word = word, !word.phonetic.isEmpty {
+            return word.phonetic
+        }
+        return "pre-PARE for the MEET-ing"
     }
 
     private var recordingTimeString: String {
@@ -55,11 +68,7 @@ struct PracticeScreen: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Status Bar
-                StatusBarView()
-                    .accessibilityIdentifier(PracticeScreenIdentifiers.statusBar)
-
-                // Navigation Bar
+                // Navigation Bar (Status bar is provided by iOS for fullScreenCover)
                 HStack {
                     Button("Cancel") {
                         if isRecording {
@@ -146,37 +155,21 @@ struct PracticeScreen: View {
                     .frame(height: isRecording ? 24 : 40)
 
                 // Record Button
-                Button {
-                    // Toggle recording state
-                } label: {
-                    HStack(spacing: 8) {
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: 12, height: 12)
-
-                        Text(isRecording ? "Stop Recording" : "Record")
-                            .font(.appCaption)
-                            .fontWeight(.bold)
-                            .foregroundColor(.white)
+                RecordButton(
+                    isRecording: isRecording,
+                    isPressed: isButtonPressed,
+                    onPress: {
+                        isButtonPressed = true
+                    },
+                    onRelease: {
+                        isButtonPressed = false
+                        if isRecording {
+                            stopRecordingAndShowResult()
+                        }
+                    },
+                    onLongPress: {
+                        startRecording()
                     }
-                    .frame(width: 180, height: 56)
-                    .background(Color.errorRed)
-                    .cornerRadius(28)
-                }
-                .buttonStyle(PlainButtonStyle())
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: 0.1)
-                        .onChanged { _ in
-                            startRecording()
-                        }
-                )
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 0)
-                        .onEnded { _ in
-                            if isRecording {
-                                stopRecordingAndShowResult()
-                            }
-                        }
                 )
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
@@ -238,14 +231,32 @@ struct PracticeScreen: View {
     private func stopRecordingAndShowResult() {
         let recordingURL = audioService?.getRecordingURL()
         let duration = audioService?.getRecordingDuration() ?? 0
+
+        // Capture audio samples BEFORE stopping (for stress analysis)
+        let samples = audioService?.recordedSamples ?? []
+        let sampleRate = audioService?.recordedSampleRate ?? 16000
+
         audioService?.stopRecording()
+
+        print("🎤 PracticeScreen: Recording stopped")
+        print("🎤 PracticeScreen: Recording URL: \(recordingURL?.lastPathComponent ?? "nil")")
+        print("🎤 PracticeScreen: Duration: \(duration)s")
+        print("🎤 PracticeScreen: Expected phrase: \(phrase)")
+        print("🎤 PracticeScreen: Audio samples count: \(samples.count), sampleRate: \(sampleRate)")
 
         practiceResult = PracticeResult(
             recordingURL: recordingURL,
             expectedPhrase: phrase,
             recordingDuration: duration,
-            word: word
+            word: word,
+            expression: expression,
+            recordedSamples: samples,
+            sampleRate: sampleRate
         )
+
+        // Clear samples from service after capturing
+        audioService?.clearRecordedSamples()
+
         showResult = true
     }
 }
@@ -333,6 +344,122 @@ struct SoundwaveVisualizerView: View {
     }
 }
 
+// MARK: - Record Button with Press Animation
+
+struct RecordButton: View {
+    let isRecording: Bool
+    let isPressed: Bool
+    var onPress: () -> Void
+    var onRelease: () -> Void
+    var onLongPress: () -> Void
+
+    @State private var pulseScale: CGFloat = 1.0
+
+    var body: some View {
+        ZStack {
+            // Pulse ring animation when pressed/recording
+            if isPressed || isRecording {
+                Circle()
+                    .stroke(Color.accentRecording.opacity(0.3), lineWidth: 3)
+                    .frame(width: 200, height: 200)
+                    .scaleEffect(pulseScale)
+                    .opacity(2 - pulseScale)
+                    .animation(
+                        .easeOut(duration: 1.0).repeatForever(autoreverses: false),
+                        value: pulseScale
+                    )
+
+                Circle()
+                    .stroke(Color.accentRecording.opacity(0.2), lineWidth: 2)
+                    .frame(width: 220, height: 220)
+                    .scaleEffect(pulseScale * 0.9)
+                    .opacity(2 - pulseScale)
+                    .animation(
+                        .easeOut(duration: 1.0).repeatForever(autoreverses: false).delay(0.2),
+                        value: pulseScale
+                    )
+            }
+
+            // Main button
+            HStack(spacing: 8) {
+                // Recording indicator dot with pulse
+                ZStack {
+                    if isRecording {
+                        Circle()
+                            .fill(Color.white.opacity(0.5))
+                            .frame(width: 20, height: 20)
+                            .scaleEffect(pulseScale > 1.3 ? 1.5 : 1.0)
+                            .animation(
+                                .easeInOut(duration: 0.5).repeatForever(autoreverses: true),
+                                value: pulseScale
+                            )
+                    }
+
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 12, height: 12)
+                }
+
+                Text(isRecording ? "Stop Recording" : "Record")
+                    .font(.appCaption)
+                    .fontWeight(.bold)
+                    .foregroundColor(.white)
+            }
+            .frame(width: 180, height: 56)
+            .background(
+                RoundedRectangle(cornerRadius: 28)
+                    .fill(Color.accentRecording)
+                    .shadow(
+                        color: isPressed || isRecording ? Color.accentRecording.opacity(0.6) : Color.clear,
+                        radius: isPressed || isRecording ? 12 : 0,
+                        x: 0,
+                        y: 0
+                    )
+            )
+            .scaleEffect(isPressed ? 0.95 : 1.0)
+            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: isPressed)
+        }
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    if !isPressed {
+                        onPress()
+                        // Start long press timer
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            if isPressed && !isRecording {
+                                onLongPress()
+                            }
+                        }
+                    }
+                }
+                .onEnded { _ in
+                    onRelease()
+                }
+        )
+        .onAppear {
+            pulseScale = 1.0
+        }
+        .onChange(of: isPressed) { _, newValue in
+            if newValue || isRecording {
+                withAnimation {
+                    pulseScale = 1.5
+                }
+            } else {
+                pulseScale = 1.0
+            }
+        }
+        .onChange(of: isRecording) { _, newValue in
+            if newValue {
+                withAnimation {
+                    pulseScale = 1.5
+                }
+            } else {
+                pulseScale = 1.0
+            }
+        }
+    }
+}
+
 #Preview {
-    PracticeScreen(selectedTab: .constant(.practice))
+    PracticeScreen(selectedTab: .constant(.myExpressions))
 }

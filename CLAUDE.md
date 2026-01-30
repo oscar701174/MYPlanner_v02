@@ -305,29 +305,78 @@ struct MyComponent: View {
 
 ---
 
-## Migration Checklist (v1 → v2)
+## Migration Status (v1 → v2) - VERIFIED 2025-01-30
 
-### Services to Migrate
-- [ ] `SpeechRecognizer.swift` → with Cyan/Mint waveform colors
-- [ ] `SpokenStressAnalyzer.swift` → unchanged algorithm
-- [ ] `PronunciationEvaluator.swift` → unchanged
-- [ ] `TextComparator.swift` → unchanged
-- [ ] `TTSService.swift` → unchanged
-- [ ] `CMUDictionaryService.swift` → bundle CMU dict file
-- [ ] `SyllableService.swift` → unchanged
-- [ ] `AccentFormatter.swift` → unchanged
+### Services Migration: ✅ COMPLETE
+- [x] `SpeechRecognizer.swift` — 257줄 동일
+- [x] `SpokenStressAnalyzer.swift` — 496줄 동일 (Pitch 60% + Intensity 40%)
+- [x] `PronunciationEvaluator.swift` — 145줄 동일
+- [x] `TextComparator.swift` — 126줄 동일 (LCS algorithm)
+- [x] `TTSService.swift` — 194줄 동일 (word highlighting)
+- [x] `CMUDictionaryService.swift` — 200줄 동일
+- [x] `SyllableService.swift` — 171줄 동일
+- [x] `AccentFormatter.swift` — 향상됨 (축약형 처리 추가: I'll, don't 등)
+- [x] `KeychainService.swift` — NEW (API 키 보안 저장)
+- [x] `AIService.swift` — NEW (Claude API 연동)
 
-### Models to Migrate
-- [ ] `SpeechRecognitionResult.swift`
-- [ ] `SpokenStressResult.swift`
-- [ ] `PronunciationScore.swift`
-- [ ] `TextComparisonResult.swift`
-- [ ] `Expression.swift` (SwiftData @Model)
-- [ ] `PracticeRecord.swift` (SwiftData @Model)
+### Protocols: ✅ COMPLETE (5개 모두 동일)
+- [x] `SpeechRecognizing.swift`
+- [x] `PronunciationEvaluating.swift`
+- [x] `TextComparing.swift`
+- [x] `AudioSessionManaging.swift`
+- [x] `SpokenStressAnalyzing.swift`
 
-### UI Components to Create
-- [ ] `SoundwaveVisualizer.swift` — Cyan/Mint gradient (not Orange)
-- [ ] `ScoreCircle.swift` — 160×160, stroke 8px
-- [ ] `StressBar.swift` — Width 20px, heights 8/16/32px
-- [ ] `WordChip.swift` — correct/warning/error variants
-- [ ] `ResultAnalysisCard.swift` — Stress comparison display
+### Models: ✅ COMPLETE
+- [x] `SpeechRecognitionResult.swift` — 동일
+- [x] `SpokenStressResult.swift` — 동일
+- [x] `PronunciationScore.swift` — 동일
+- [x] `TextComparisonResult.swift` — 동일
+- [x] `Expression.swift` — 향상됨 (formattedAccent, schedule 관계 추가)
+- [x] `PracticeRecord.swift` — 동일
+
+### UI Integration: ✅ COMPLETE
+- [x] TTS + 단어 하이라이팅 (MyExpressionsScreen, ScheduleDetailView)
+- [x] AccentFormatter 연결 발화 표기 (spaces 없음)
+- [x] SpokenStressAnalyzer 연동 (ResultScreen)
+- [x] StressComparisonCard 실제 강세 비교 표시
+- [x] AudioRecordingService.recordedSamples 노출
+
+### Test Files: ✅ COMPLETE
+- [x] CMUDictionaryServiceTests.swift
+- [x] SyllableServiceTests.swift
+- [x] AccentFormatterTests.swift
+- [x] TextComparatorTests.swift
+- [x] PronunciationEvaluatorTests.swift
+- [x] SpokenStressAnalyzerTests.swift
+- [x] TTSServiceTests.swift
+- [x] KeychainServiceTests.swift
+- [x] AIServiceTests.swift
+
+---
+
+## Audio Processing Pipeline (IMPLEMENTED)
+
+```
+User speaks → AudioRecordingService
+                     │
+      ┌──────────────┼──────────────┐
+      │              │              │
+      ▼              ▼              ▼
+recordedSamples   audioFile     sampleRate
+      │              │              │
+      │              ▼              │
+      │       SpeechRecognitionService
+      │              │              │
+      ▼              ▼              ▼
+SpokenStressAnalyzer transcription  confidence
+      │              │              │
+      ▼              ▼              ▼
+SpokenStressResult ─────────► ResultScreen
+(accentNotation)           (StressComparisonCard)
+```
+
+### Key Integration Points
+1. **PracticeScreen**: 녹음 시작/중지, recordedSamples 캡처
+2. **PracticeResult**: recordedSamples, sampleRate 전달
+3. **ResultScreen**: SpokenStressAnalyzer.analyzeStress() 호출
+4. **StressComparisonCard**: Expected vs Spoken 강세 패턴 비교 표시

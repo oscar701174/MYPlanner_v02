@@ -106,7 +106,7 @@ struct SelectedDateExpressionsView: View {
         .accessibilityIdentifier("\(CalendarScreenIdentifiers.expressionRow)\(index)")
     }
 
-    private func statusColor(for status: WordStatus) -> Color {
+    private func statusColor(for status: LearningStatus) -> Color {
         switch status {
         case .mastered: return .accentMint
         case .learning: return .accentCyan

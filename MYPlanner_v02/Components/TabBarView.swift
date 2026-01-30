@@ -21,20 +21,18 @@ struct TabBarView: View {
 
     // MARK: - Body
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                ForEach(Tab.allCases, id: \.self) { tab in
-                    TabBarItem(
-                        tab: tab,
-                        isSelected: selectedTab == tab
-                    ) {
-                        selectedTab = tab
-                    }
+        HStack(spacing: 0) {
+            ForEach(Tab.allCases, id: \.self) { tab in
+                TabBarItem(
+                    tab: tab,
+                    isSelected: selectedTab == tab
+                ) {
+                    selectedTab = tab
                 }
             }
-            .padding(.top, 12)
-            .padding(.bottom, 34)
         }
+        .padding(.top, 12)
+        .padding(.bottom, 8)
         .background(Color.cardBackground)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(accessibilityID)
@@ -71,8 +69,8 @@ struct TabBarIcon: View {
         switch tab {
         case .home:
             HomeIcon(isSelected: isSelected)
-        case .practice:
-            MicrophoneIcon(isSelected: isSelected)
+        case .myExpressions:
+            StarIcon(isSelected: isSelected)
         case .progress:
             ChartIcon(isSelected: isSelected)
         }
@@ -99,21 +97,13 @@ struct HomeIcon: View {
     }
 }
 
-struct MicrophoneIcon: View {
+struct StarIcon: View {
     let isSelected: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Mic head (ellipse)
-            Ellipse()
-                .fill(isSelected ? Color.accentCyan : Color.textMuted)
-                .frame(width: 12, height: 14)
-
-            // Mic stand (rectangle)
-            Rectangle()
-                .fill(isSelected ? Color.accentCyan : Color.textMuted)
-                .frame(width: 4, height: 8)
-        }
+        Image(systemName: isSelected ? "star.fill" : "star")
+            .font(.system(size: 22))
+            .foregroundColor(isSelected ? Color.accentCyan : Color.textMuted)
     }
 }
 

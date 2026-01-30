@@ -8,7 +8,7 @@
 import Foundation
 import SwiftData
 
-enum WordStatus: String, Codable, CaseIterable {
+enum LearningStatus: String, Codable, CaseIterable {
     case notStarted = "Not Started"
     case learning = "Learning"
     case needsWork = "Needs Work"
@@ -38,8 +38,8 @@ final class Word {
     var bestScore: Int
     var createdAt: Date
 
-    var status: WordStatus {
-        get { WordStatus(rawValue: statusRaw) ?? .notStarted }
+    var status: LearningStatus {
+        get { LearningStatus(rawValue: statusRaw) ?? .notStarted }
         set { statusRaw = newValue.rawValue }
     }
 
@@ -47,7 +47,7 @@ final class Word {
         expression: String,
         translation: String = "",
         phonetic: String = "",
-        status: WordStatus = .notStarted,
+        status: LearningStatus = .notStarted,
         scheduledDate: Date? = nil
     ) {
         self.expression = expression

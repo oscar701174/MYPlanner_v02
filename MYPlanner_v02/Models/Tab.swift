@@ -9,13 +9,13 @@ import Foundation
 
 enum Tab: String, CaseIterable {
     case home = "Home"
-    case practice = "Practice"
+    case myExpressions = "My Words"
     case progress = "Progress"
 
     var iconName: String {
         switch self {
         case .home: return "house.fill"
-        case .practice: return "mic.fill"
+        case .myExpressions: return "star.fill"
         case .progress: return "chart.bar.fill"
         }
     }
@@ -23,7 +23,7 @@ enum Tab: String, CaseIterable {
     var accessibilityIdentifier: String {
         switch self {
         case .home: return "tab_home"
-        case .practice: return "tab_practice"
+        case .myExpressions: return "tab_my_expressions"
         case .progress: return "tab_progress"
         }
     }

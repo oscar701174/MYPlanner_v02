@@ -2,7 +2,7 @@
 //  CalendarScreen.swift
 //  MYPlanner_v02
 //
-//  Calendar screen for viewing scheduled practice sessions
+//  Calendar screen for viewing schedules and scheduled practice sessions
 //
 
 import SwiftUI
@@ -10,17 +10,33 @@ import SwiftData
 
 struct CalendarScreen: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @Query private var words: [Word]
+    @Query private var schedules: [Schedule]
 
     @State private var selectedDate = Date()
     @State private var currentMonth = Date()
     @State private var isWeekView = false
     @State private var showPracticeScreen = false
     @State private var selectedWord: Word?
-    @State private var practiceTab: Tab = .practice
+    @State private var practiceTab: Tab = .myExpressions
+    @State private var showScheduleInput = false
+    @State private var selectedSchedule: Schedule?
 
     private var scheduledDates: Set<Date> {
-        Set(words.compactMap { $0.scheduledDate })
+        // Combine Word dates and Schedule dates
+        var dates = Set(words.compactMap { $0.scheduledDate })
+        schedules.forEach { schedule in
+            dates.insert(Calendar.current.startOfDay(for: schedule.date))
+        }
+        return dates
+    }
+
+    /// 선택된 날짜의 일정들
+    private var schedulesForSelectedDate: [Schedule] {
+        schedules.filter { schedule in
+            Calendar.current.isDate(schedule.date, inSameDayAs: selectedDate)
+        }
     }
 
     var body: some View {
@@ -40,6 +56,14 @@ struct CalendarScreen: View {
                             scheduledDates: scheduledDates,
                             isWeekView: isWeekView
                         )
+
+                        // Schedule Input Section (날짜 선택 시)
+                        selectedDateScheduleSection
+
+                        // Schedules for selected date
+                        if !schedulesForSelectedDate.isEmpty {
+                            schedulesListSection
+                        }
 
                         SelectedDateExpressionsView(
                             selectedDate: selectedDate,
@@ -66,6 +90,69 @@ struct CalendarScreen: View {
         .fullScreenCover(isPresented: $showPracticeScreen) {
             PracticeScreen(selectedTab: $practiceTab, word: selectedWord)
         }
+        .sheet(isPresented: $showScheduleInput) {
+            ScheduleInputView(selectedDate: selectedDate) { schedule in
+                selectedSchedule = schedule
+            }
+        }
+        .sheet(item: $selectedSchedule) { schedule in
+            ScheduleDetailView(schedule: schedule)
+        }
+    }
+
+    // MARK: - Selected Date Schedule Section
+
+    private var selectedDateScheduleSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(formattedSelectedDate)
+                    .font(.appHeading)
+                    .foregroundColor(.textPrimary)
+
+                Spacer()
+
+                Button {
+                    showScheduleInput = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                        Text("일정 추가")
+                    }
+                    .font(.appSmall)
+                    .foregroundColor(.accentCyan)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.accentCyan.opacity(0.15))
+                    .cornerRadius(8)
+                }
+            }
+        }
+        .padding(16)
+        .background(Color.cardBackground)
+        .cornerRadius(12)
+    }
+
+    // MARK: - Schedules List Section
+
+    private var schedulesListSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("일정")
+                .font(.appSmall)
+                .foregroundColor(.textSecondary)
+
+            ForEach(schedulesForSelectedDate) { schedule in
+                ScheduleCardView(schedule: schedule) {
+                    selectedSchedule = schedule
+                }
+            }
+        }
+    }
+
+    private var formattedSelectedDate: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "M월 d일 (E)"
+        formatter.locale = Locale(identifier: "ko_KR")
+        return formatter.string(from: selectedDate)
     }
 
     private var headerView: some View {
@@ -135,5 +222,5 @@ struct CalendarScreen: View {
 
 #Preview {
     CalendarScreen()
-        .modelContainer(for: [Word.self, PracticeSession.self], inMemory: true)
+        .modelContainer(for: [Word.self, PracticeSession.self, Schedule.self, Expression.self], inMemory: true)
 }

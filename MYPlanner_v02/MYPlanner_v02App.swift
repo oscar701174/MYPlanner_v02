@@ -15,6 +15,9 @@ struct MYPlanner_v02App: App {
             Item.self,
             Word.self,
             PracticeSession.self,
+            Schedule.self,
+            Expression.self,
+            PracticeRecord.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

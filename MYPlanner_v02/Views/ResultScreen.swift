@@ -15,8 +15,13 @@ struct ResultScreen: View {
     @State private var showPractice = false
     @State private var hasUpdatedWord = false
     @State private var isAnalyzing = true
-    @State private var pronunciationScore: PronunciationScore?
+    @State private var pronunciationScore: LocalPronunciationScore?
     @State private var speechService = SpeechRecognitionService()
+
+    // Stress analysis results
+    @State private var spokenStressResult: SpokenStressResult?
+    @State private var expectedAccent: String = ""
+    @State private var recognizedText: String = ""
 
     // Input data
     var word: Word?
@@ -65,7 +70,11 @@ struct ResultScreen: View {
         }
         .accessibilityIdentifier(ResultScreenIdentifiers.screenContainer)
         .fullScreenCover(isPresented: $showPractice) {
-            PracticeScreen(selectedTab: $selectedTab, word: word)
+            PracticeScreen(
+                selectedTab: $selectedTab,
+                word: word,
+                expression: practiceResult?.expression
+            )
         }
         .task {
             await analyzeRecording()
@@ -130,9 +139,13 @@ struct ResultScreen: View {
                 }
 
                 // Stress Comparison Card
-                StressComparisonCard(wordScores: pronunciationScore?.wordScores ?? [])
-                    .accessibilityIdentifier(ResultScreenIdentifiers.stressCard)
-                    .padding(.horizontal, 24)
+                StressComparisonCard(
+                    expectedAccent: expectedAccent,
+                    spokenStressResult: spokenStressResult,
+                    wordScores: pronunciationScore?.wordScores ?? []
+                )
+                .accessibilityIdentifier(ResultScreenIdentifiers.stressCard)
+                .padding(.horizontal, 24)
 
                 // Word by Word
                 VStack(alignment: .leading, spacing: 12) {
@@ -244,8 +257,8 @@ struct ResultScreen: View {
         // Check speech recognition permission
         await speechService.checkPermission()
 
-        guard let result = practiceResult, let recordingURL = result.recordingURL else {
-            // No recording, use mock data
+        guard let result = practiceResult else {
+            print("⚠️ ResultScreen: No practice result available")
             await MainActor.run {
                 pronunciationScore = createMockScore()
                 isAnalyzing = false
@@ -254,8 +267,40 @@ struct ResultScreen: View {
             return
         }
 
+        guard let recordingURL = result.recordingURL else {
+            print("⚠️ ResultScreen: No recording URL available")
+            await MainActor.run {
+                pronunciationScore = createMockScore()
+                isAnalyzing = false
+                updateWordProgress()
+            }
+            return
+        }
+
+        // Verify the file exists
+        guard FileManager.default.fileExists(atPath: recordingURL.path) else {
+            print("⚠️ ResultScreen: Recording file does not exist at \(recordingURL.path)")
+            await MainActor.run {
+                pronunciationScore = createMockScore()
+                isAnalyzing = false
+                updateWordProgress()
+            }
+            return
+        }
+
+        print("🎤 ResultScreen: Analyzing recording from \(recordingURL.lastPathComponent)")
+        print("🎤 ResultScreen: Expected phrase: \(result.expectedPhrase)")
+        print("🎤 ResultScreen: Recording duration: \(result.recordingDuration)s")
+
         // Analyze the recording
         let speechResult = await speechService.recognizeFromFile(url: recordingURL)
+
+        if let speechResult = speechResult {
+            print("✅ ResultScreen: Speech recognized: \"\(speechResult.transcription)\"")
+            print("✅ ResultScreen: Confidence: \(speechResult.confidence)")
+        } else {
+            print("❌ ResultScreen: Speech recognition failed or returned nil")
+        }
 
         // Calculate score
         let score = ScoringService.calculateScore(
@@ -264,37 +309,71 @@ struct ResultScreen: View {
             recordingDuration: result.recordingDuration
         )
 
+        print("📊 ResultScreen: Score calculated - Overall: \(score.overallScore), Accuracy: \(score.accuracyScore), Fluency: \(score.fluencyScore)")
+
+        // Analyze spoken stress patterns using SpokenStressAnalyzer
+        var stressResult: SpokenStressResult = .empty
+        let finalRecognizedText = speechResult?.transcription ?? result.expectedPhrase
+
+        if !result.recordedSamples.isEmpty {
+            print("🎵 ResultScreen: Analyzing stress with \(result.recordedSamples.count) samples at \(result.sampleRate)Hz")
+
+            stressResult = SpokenStressAnalyzer.shared.analyzeStress(
+                samples: result.recordedSamples,
+                sampleRate: result.sampleRate,
+                recognizedText: finalRecognizedText
+            )
+
+            print("🎵 ResultScreen: Spoken stress notation: \(stressResult.accentNotation)")
+            print("🎵 ResultScreen: Syllables analyzed: \(stressResult.syllables.count)")
+        } else {
+            print("⚠️ ResultScreen: No audio samples available for stress analysis")
+        }
+
+        // Get expected accent from AccentFormatter
+        let expectedAccentNotation = AccentFormatter.shared.format(result.expectedPhrase)
+        print("🎵 ResultScreen: Expected accent: \(expectedAccentNotation)")
+
         await MainActor.run {
             pronunciationScore = score
+            spokenStressResult = stressResult
+            expectedAccent = expectedAccentNotation
+            recognizedText = finalRecognizedText
             isAnalyzing = false
             updateWordProgress()
         }
     }
 
-    private func createMockScore() -> PronunciationScore {
+    /// Create a score for when speech recognition fails
+    private func createMockScore() -> LocalPronunciationScore {
         let words = (practiceResult?.expectedPhrase ?? word?.expression ?? "Prepare for the meeting")
             .split(separator: " ")
             .map(String.init)
 
-        let wordScores = words.enumerated().map { index, word in
-            WordScore(
+        let wordScores = words.map { word in
+            LocalWordScore(
                 word: word,
-                score: [0.9, 0.75, 0.6, 0.95, 0.8, 0.7][index % 6],
-                feedback: nil
+                score: 0.0,
+                feedback: "음성을 인식하지 못했습니다"
             )
         }
 
-        return PronunciationScore(
-            overallScore: 78,
-            accuracyScore: 80,
-            fluencyScore: 75,
-            stressScore: 78,
+        return LocalPronunciationScore(
+            overallScore: 0,
+            accuracyScore: 0,
+            fluencyScore: 0,
+            stressScore: 0,
             wordScores: wordScores,
             feedback: [
                 PronunciationFeedback(
                     type: .general,
-                    message: "Good effort! Keep practicing for better results.",
-                    severity: .positive
+                    message: "음성을 인식하지 못했습니다. 마이크에 가까이 대고 다시 시도해 주세요.",
+                    severity: .warning
+                ),
+                PronunciationFeedback(
+                    type: .pronunciation,
+                    message: "조용한 환경에서 천천히 또박또박 말해보세요.",
+                    severity: .suggestion
                 )
             ]
         )
@@ -319,6 +398,35 @@ struct ResultScreen: View {
             word.status = statusForScore(finalScore, currentStatus: word.status)
         }
 
+        // Save practice record for Expression
+        if let expression = practiceResult?.expression {
+            // Convert LocalWordScore to WordResult
+            let wordResults: [WordResult] = pronunciationScore?.wordScores.map { localScore in
+                WordResult(
+                    originalWord: localScore.word,
+                    recognizedWord: localScore.word, // Use same word as we don't have separate recognized word
+                    confidence: Float(localScore.score / 100.0),
+                    status: localScore.score >= 70 ? .correct : (localScore.score >= 40 ? .mispronounced : .missing)
+                )
+            } ?? []
+
+            let practiceRecord = PracticeRecord(
+                expression: expression,
+                overallAccuracy: Float(finalScore) / 100.0,
+                recognizedText: recognizedText,
+                originalText: practiceResult?.expectedPhrase ?? expression.english,
+                engineType: "apple",
+                wordResults: wordResults,
+                spokenAccent: spokenStressResult?.accentNotation
+            )
+
+            modelContext.insert(practiceRecord)
+            expression.isPracticed = true
+
+            print("📝 ResultScreen: Saved PracticeRecord for expression: \(expression.english)")
+            print("📝 ResultScreen: Accuracy: \(practiceRecord.overallAccuracy), Recognized: \(recognizedText)")
+        }
+
         // Create practice session record
         let session = PracticeSession(
             wordExpression: word?.expression ?? practiceResult?.expectedPhrase ?? "Prepare for the meeting",
@@ -330,7 +438,7 @@ struct ResultScreen: View {
         modelContext.insert(session)
     }
 
-    private func statusForScore(_ score: Int, currentStatus: WordStatus) -> WordStatus {
+    private func statusForScore(_ score: Int, currentStatus: LearningStatus) -> LearningStatus {
         switch score {
         case 90...100:
             return .mastered
@@ -408,34 +516,107 @@ struct ScoreCircleView: View {
 // MARK: - Stress Comparison Card
 
 struct StressComparisonCard: View {
-    var wordScores: [WordScore]
+    var expectedAccent: String
+    var spokenStressResult: SpokenStressResult?
+    var wordScores: [LocalWordScore]
+
+    // Parse expected accent to get stress levels
+    private var expectedStressLevels: [StressLevel] {
+        parseAccentToStressLevels(expectedAccent)
+    }
+
+    // Get spoken stress levels from SpokenStressAnalyzer
+    private var spokenStressLevels: [StressLevel] {
+        guard let result = spokenStressResult, !result.syllables.isEmpty else {
+            return []
+        }
+        return result.syllables.map { $0.stressLevel }
+    }
 
     private var barCount: Int {
-        min(max(wordScores.count, 4), 8)
+        let maxBars = max(expectedStressLevels.count, spokenStressLevels.count)
+        return min(max(maxBars, 4), 12)
     }
 
-    private var expectedHeights: [CGFloat] {
-        // Generate expected stress pattern (alternating)
-        (0..<barCount).map { index in
-            index % 2 == 1 ? CGFloat(32) : CGFloat(12)
+    // Convert StressLevel to bar height
+    private func heightForStressLevel(_ level: StressLevel) -> CGFloat {
+        switch level {
+        case .primary: return 32
+        case .secondary: return 20
+        case .none: return 10
         }
     }
 
-    private var actualHeights: [CGFloat] {
-        guard !wordScores.isEmpty else {
-            return (0..<barCount).map { _ in CGFloat(16) }
+    // Parse accent notation to stress levels
+    // UPPERCASE = primary, «markers» = secondary, lowercase = none
+    private func parseAccentToStressLevels(_ accent: String) -> [StressLevel] {
+        var levels: [StressLevel] = []
+        var currentWord = ""
+        var inSecondary = false
+
+        for char in accent {
+            if char == "«" {
+                // Start of secondary stress marker
+                if !currentWord.isEmpty {
+                    levels.append(stressLevelForWord(currentWord))
+                    currentWord = ""
+                }
+                inSecondary = true
+            } else if char == "»" {
+                // End of secondary stress marker
+                if !currentWord.isEmpty {
+                    levels.append(.secondary)
+                    currentWord = ""
+                }
+                inSecondary = false
+            } else if char == "-" {
+                // Syllable separator
+                if !currentWord.isEmpty {
+                    if inSecondary {
+                        levels.append(.secondary)
+                    } else {
+                        levels.append(stressLevelForWord(currentWord))
+                    }
+                    currentWord = ""
+                }
+            } else if char.isLetter {
+                currentWord.append(char)
+            }
         }
 
-        return wordScores.prefix(barCount).map { wordScore in
-            CGFloat(8 + wordScore.score * 24)
+        // Handle remaining word
+        if !currentWord.isEmpty {
+            if inSecondary {
+                levels.append(.secondary)
+            } else {
+                levels.append(stressLevelForWord(currentWord))
+            }
+        }
+
+        return levels
+    }
+
+    private func stressLevelForWord(_ word: String) -> StressLevel {
+        let uppercaseCount = word.filter { $0.isUppercase }.count
+        let totalCount = word.count
+
+        if totalCount == 0 { return .none }
+
+        let ratio = Double(uppercaseCount) / Double(totalCount)
+        if ratio >= 0.5 {
+            return .primary
+        } else {
+            return .none
         }
     }
 
-    private func colorForScore(_ score: Double) -> Color {
-        switch score {
-        case 0.8...1.0: return .accentMint
-        case 0.6..<0.8: return .warningYellow
-        default: return Color(hex: "FF9933")
+    private func colorForStressMatch(expected: StressLevel, spoken: StressLevel) -> Color {
+        if expected == spoken {
+            return .accentMint  // Match
+        } else if abs(expected.rawValue - spoken.rawValue) == 1 {
+            return .warningYellow  // Close
+        } else {
+            return Color(hex: "FF9933")  // Mismatch
         }
     }
 
@@ -446,46 +627,81 @@ struct StressComparisonCard: View {
                 .foregroundColor(.textPrimary)
                 .accessibilityIdentifier(ResultScreenIdentifiers.stressTitle)
 
-            // Expected
+            // Expected stress pattern
             VStack(alignment: .leading, spacing: 8) {
-                Text("Expected")
-                    .font(.appSmall)
-                    .foregroundColor(.textMuted)
-                    .accessibilityIdentifier(ResultScreenIdentifiers.expectedLabel)
+                HStack {
+                    Text("Expected")
+                        .font(.appSmall)
+                        .foregroundColor(.textMuted)
+                    Spacer()
+                    Text(expectedAccent.isEmpty ? "-" : expectedAccent)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(.textMuted)
+                        .lineLimit(1)
+                }
+                .accessibilityIdentifier(ResultScreenIdentifiers.expectedLabel)
 
-                HStack(spacing: 10) {
+                HStack(spacing: 6) {
                     ForEach(0..<barCount, id: \.self) { index in
+                        let level = index < expectedStressLevels.count ? expectedStressLevels[index] : .none
                         RoundedRectangle(cornerRadius: 2)
                             .fill(Color.accentCyan)
-                            .frame(width: 20, height: expectedHeights[index])
+                            .frame(width: 16, height: heightForStressLevel(level))
                             .accessibilityIdentifier("\(ResultScreenIdentifiers.expectedBar)\(index)")
                     }
                 }
                 .frame(height: 32, alignment: .bottom)
             }
 
-            // Your Speech
+            // Your speech stress pattern
             VStack(alignment: .leading, spacing: 8) {
-                Text("Your speech")
-                    .font(.appSmall)
-                    .foregroundColor(.textMuted)
-                    .accessibilityIdentifier(ResultScreenIdentifiers.yourSpeechLabel)
+                HStack {
+                    Text("Your speech")
+                        .font(.appSmall)
+                        .foregroundColor(.textMuted)
+                    Spacer()
+                    Text(spokenStressResult?.accentNotation ?? "-")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(.textMuted)
+                        .lineLimit(1)
+                }
+                .accessibilityIdentifier(ResultScreenIdentifiers.yourSpeechLabel)
 
-                HStack(spacing: 10) {
+                HStack(spacing: 6) {
                     ForEach(0..<barCount, id: \.self) { index in
-                        let score = index < wordScores.count ? wordScores[index].score : 0.5
+                        let spokenLevel = index < spokenStressLevels.count ? spokenStressLevels[index] : .none
+                        let expectedLevel = index < expectedStressLevels.count ? expectedStressLevels[index] : .none
+
                         RoundedRectangle(cornerRadius: 2)
-                            .fill(colorForScore(score))
-                            .frame(width: 20, height: actualHeights[index])
+                            .fill(colorForStressMatch(expected: expectedLevel, spoken: spokenLevel))
+                            .frame(width: 16, height: heightForStressLevel(spokenLevel))
                             .accessibilityIdentifier("\(ResultScreenIdentifiers.actualBar)\(index)")
                     }
                 }
                 .frame(height: 32, alignment: .bottom)
             }
+
+            // Legend
+            HStack(spacing: 16) {
+                legendItem(color: .accentMint, label: "Match")
+                legendItem(color: .warningYellow, label: "Close")
+                legendItem(color: Color(hex: "FF9933"), label: "Needs work")
+            }
+            .font(.system(size: 10))
         }
         .padding(16)
         .background(Color.cardBackground)
         .cornerRadius(12)
+    }
+
+    private func legendItem(color: Color, label: String) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 8, height: 8)
+            Text(label)
+                .foregroundColor(.textMuted)
+        }
     }
 }
 
@@ -520,5 +736,5 @@ struct WordChipView: View {
 }
 
 #Preview {
-    ResultScreen(selectedTab: .constant(.practice))
+    ResultScreen(selectedTab: .constant(.myExpressions))
 }

@@ -23,11 +23,7 @@ struct HomeScreen: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Status Bar
-                StatusBarView()
-                    .accessibilityIdentifier(HomeScreenIdentifiers.statusBar)
-
-                // Content
+                // Content (iOS provides the status bar)
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
                         // Title

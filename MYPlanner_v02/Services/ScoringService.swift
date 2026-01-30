@@ -4,24 +4,26 @@
 //
 //  Scoring algorithm for pronunciation practice
 //
+//  Note: Uses LocalPronunciationScore to avoid conflict with Core/Models/PronunciationScore
+//
 
 import Foundation
 
-struct PronunciationScore {
+struct LocalPronunciationScore {
     let overallScore: Int
     let accuracyScore: Int
     let fluencyScore: Int
     let stressScore: Int
-    let wordScores: [WordScore]
+    let wordScores: [LocalWordScore]
     let feedback: [PronunciationFeedback]
 }
 
-struct WordScore {
+struct LocalWordScore {
     let word: String
     let score: Double
     let feedback: String?
 
-    var scoreCategory: ScoreCategory {
+    var scoreCategory: LocalScoreCategory {
         switch score {
         case 0.9...1.0: return .excellent
         case 0.75..<0.9: return .good
@@ -31,7 +33,7 @@ struct WordScore {
     }
 }
 
-enum ScoreCategory {
+enum LocalScoreCategory {
     case excellent
     case good
     case needsWork
@@ -72,9 +74,9 @@ class ScoringService {
 
     static func calculateScore(
         expectedPhrase: String,
-        recognitionResult: SpeechRecognitionResult?,
+        recognitionResult: LocalSpeechResult?,
         recordingDuration: TimeInterval
-    ) -> PronunciationScore {
+    ) -> LocalPronunciationScore {
 
         guard let result = recognitionResult else {
             return createEmptyScore(for: expectedPhrase)
@@ -95,7 +97,7 @@ class ScoringService {
         let stressScore = calculateStressScore(segments: result.segments, expectedPhrase: expectedPhrase)
 
         // Calculate word-level scores
-        let wordScores = calculateWordScores(comparison: textComparison)
+        let wordScores = calculateLocalWordScores(comparison: textComparison)
 
         // Generate feedback
         let feedback = generateFeedback(
@@ -112,7 +114,7 @@ class ScoringService {
             Double(stressScore) * 0.2
         )
 
-        return PronunciationScore(
+        return LocalPronunciationScore(
             overallScore: overallScore,
             accuracyScore: accuracyScore,
             fluencyScore: fluencyScore,
@@ -124,7 +126,7 @@ class ScoringService {
 
     // MARK: - Accuracy Score
 
-    private static func calculateAccuracyScore(comparison: TextComparisonResult, confidence: Float) -> Int {
+    private static func calculateAccuracyScore(comparison: LocalTextComparisonResult, confidence: Float) -> Int {
         // Base score from word matching
         let matchScore = comparison.overallScore * 100
 
@@ -143,7 +145,7 @@ class ScoringService {
 
     private static func calculateFluencyScore(
         expectedPhrase: String,
-        segments: [SpeechSegment],
+        segments: [LocalSpeechSegment],
         duration: TimeInterval
     ) -> Int {
         guard !segments.isEmpty else { return 50 }
@@ -183,7 +185,7 @@ class ScoringService {
 
     // MARK: - Stress Score
 
-    private static func calculateStressScore(segments: [SpeechSegment], expectedPhrase: String) -> Int {
+    private static func calculateStressScore(segments: [LocalSpeechSegment], expectedPhrase: String) -> Int {
         guard !segments.isEmpty else { return 50 }
 
         // Simplified stress analysis based on segment durations
@@ -210,7 +212,7 @@ class ScoringService {
 
     // MARK: - Word Scores
 
-    private static func calculateWordScores(comparison: TextComparisonResult) -> [WordScore] {
+    private static func calculateLocalWordScores(comparison: LocalTextComparisonResult) -> [LocalWordScore] {
         comparison.wordMatches.map { match in
             let feedback: String?
 
@@ -226,7 +228,7 @@ class ScoringService {
                 feedback = "Needs practice"
             }
 
-            return WordScore(
+            return LocalWordScore(
                 word: match.expectedWord,
                 score: match.score,
                 feedback: feedback
@@ -240,7 +242,7 @@ class ScoringService {
         accuracyScore: Int,
         fluencyScore: Int,
         stressScore: Int,
-        wordScores: [WordScore]
+        wordScores: [LocalWordScore]
     ) -> [PronunciationFeedback] {
         var feedback: [PronunciationFeedback] = []
 
@@ -309,13 +311,13 @@ class ScoringService {
 
     // MARK: - Empty Score
 
-    private static func createEmptyScore(for phrase: String) -> PronunciationScore {
+    private static func createEmptyScore(for phrase: String) -> LocalPronunciationScore {
         let words = phrase.split(separator: " ").map { String($0) }
         let wordScores = words.map { word in
-            WordScore(word: word, score: 0, feedback: "Not recognized")
+            LocalWordScore(word: word, score: 0, feedback: "Not recognized")
         }
 
-        return PronunciationScore(
+        return LocalPronunciationScore(
             overallScore: 0,
             accuracyScore: 0,
             fluencyScore: 0,

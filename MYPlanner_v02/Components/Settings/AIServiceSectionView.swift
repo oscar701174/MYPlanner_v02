@@ -12,6 +12,9 @@ struct AIServiceSectionView: View {
     @Binding var apiKey: String
     @State private var showAPIKey = false
     @State private var connectionStatus: ConnectionStatus = .idle
+    @State private var showSaveConfirmation = false
+
+    private let keychainService = KeychainService()
 
     enum ConnectionStatus: Equatable {
         case idle
@@ -130,6 +133,22 @@ struct AIServiceSectionView: View {
                             .accessibilityIdentifier(SettingsScreenIdentifiers.testConnectionButton)
                         }
 
+                        // Save Confirmation
+                        if showSaveConfirmation {
+                            HStack(spacing: 8) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundColor(.accentMint)
+
+                                Text("API key saved securely!")
+                                    .font(.appSmall)
+                                    .foregroundColor(.accentMint)
+
+                                Spacer()
+                            }
+                            .padding(.horizontal, 4)
+                            .transition(.opacity)
+                        }
+
                         // Connection Status
                         if connectionStatus != .idle && connectionStatus != .testing {
                             HStack(spacing: 8) {
@@ -153,6 +172,10 @@ struct AIServiceSectionView: View {
         .background(Color.strokeDark.opacity(0.3))
         .cornerRadius(16)
         .accessibilityIdentifier(SettingsScreenIdentifiers.aiServiceSection)
+        .onAppear {
+            loadAPIKey()
+        }
+        .animation(.easeInOut(duration: 0.3), value: showSaveConfirmation)
     }
 
     private var statusMessage: String {
@@ -167,19 +190,51 @@ struct AIServiceSectionView: View {
     }
 
     private func saveAPIKey() {
-        UserDefaults.standard.set(apiKey, forKey: "apiKey_\(selectedProvider.rawValue)")
+        let success: Bool = keychainService.saveAPIKey(apiKey)
+        if success {
+            showSaveConfirmation = true
+            connectionStatus = .idle
+
+            // Hide confirmation after 2 seconds
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                showSaveConfirmation = false
+            }
+        } else {
+            connectionStatus = .failed("Failed to save API key")
+        }
     }
 
     private func testConnection() {
         connectionStatus = .testing
 
-        // Simulate connection test
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            if apiKey.count > 10 {
-                connectionStatus = .success
-            } else {
-                connectionStatus = .failed("Invalid API key format")
+        // Test connection using AIService
+        Task {
+            do {
+                let aiService = AIService()
+                _ = try await aiService.generateExpression(for: "test")
+
+                await MainActor.run {
+                    connectionStatus = .success
+                }
+            } catch AIServiceError.noAPIKey {
+                await MainActor.run {
+                    connectionStatus = .failed("API key not saved. Please save first.")
+                }
+            } catch AIServiceError.apiError(let message) {
+                await MainActor.run {
+                    connectionStatus = .failed("API Error: \(message)")
+                }
+            } catch {
+                await MainActor.run {
+                    connectionStatus = .failed("Connection failed: \(error.localizedDescription)")
+                }
             }
+        }
+    }
+
+    private func loadAPIKey() {
+        if let savedKey: String = keychainService.retrieveAPIKey() {
+            apiKey = savedKey
         }
     }
 }

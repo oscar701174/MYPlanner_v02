@@ -24,7 +24,7 @@ enum WordFilter: String, CaseIterable {
         }
     }
 
-    var statusMatch: WordStatus? {
+    var statusMatch: LearningStatus? {
         switch self {
         case .all: return nil
         case .mastered: return .mastered

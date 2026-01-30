@@ -26,7 +26,7 @@ struct DataSeeder {
         let calendar = Calendar.current
         let today = Date()
 
-        let sampleWords: [(expression: String, translation: String, phonetic: String, status: WordStatus, practiceCount: Int, bestScore: Int, scheduledOffset: Int?)] = [
+        let sampleWords: [(expression: String, translation: String, phonetic: String, status: LearningStatus, practiceCount: Int, bestScore: Int, scheduledOffset: Int?)] = [
             ("Serendipity", "Finding good things by chance", "/ˌserənˈdɪpɪti/", .mastered, 12, 92, nil),
             ("Ephemeral", "Lasting a very short time", "/ɪˈfemərəl/", .learning, 5, 75, 0),
             ("Ubiquitous", "Present everywhere", "/juːˈbɪkwɪtəs/", .needsWork, 3, 58, 1),

@@ -11,6 +11,7 @@ extension Color {
     // MARK: - Background Colors
     static let appBackground = Color(hex: "0D1B2A")
     static let cardBackground = Color(hex: "1B263B")
+    static let surfaceBackground = Color(hex: "24324A")  // Elevated surface
 
     // MARK: - Accent Colors
     static let accentCyan = Color(hex: "00D4FF")
@@ -18,6 +19,7 @@ extension Color {
     static let accentYellow = Color(hex: "FFCC33")
     static let accentOrange = Color(hex: "FF9933")
     static let accentRed = Color(hex: "FF5A5A")
+    static let accentRecording = Color(hex: "FF5A5A")  // Same as accentRed for recording state
 
     // MARK: - Semantic Colors
     static let errorRed = accentRed

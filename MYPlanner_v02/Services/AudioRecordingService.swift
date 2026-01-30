@@ -17,6 +17,12 @@ class AudioRecordingService {
     var permissionGranted = false
     var recordingDuration: TimeInterval = 0
 
+    // MARK: - Audio Samples for Stress Analysis
+    /// Raw audio samples collected during recording for SpokenStressAnalyzer
+    private(set) var recordedSamples: [Float] = []
+    /// Sample rate of the recorded audio (typically 44100 or 48000 Hz)
+    private(set) var recordedSampleRate: Int = 16000
+
     // MARK: - Private Properties
     private var audioEngine: AVAudioEngine?
     private var inputNode: AVAudioInputNode?
@@ -92,8 +98,23 @@ class AudioRecordingService {
         audioEngine = nil
         inputNode = nil
 
+        // Close audio file
+        audioFile = nil
+
         stopDurationTimer()
         isRecording = false
+
+        // Verify recording file
+        if let url = recordingURL {
+            if FileManager.default.fileExists(atPath: url.path) {
+                if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+                   let size = attrs[.size] as? Int64 {
+                    print("✅ AudioRecordingService: Recording saved to \(url.lastPathComponent), size: \(size) bytes")
+                }
+            } else {
+                print("❌ AudioRecordingService: Recording file not found at \(url.path)")
+            }
+        }
 
         // Reset samples with animation-friendly decay
         resetSamples()
@@ -118,6 +139,12 @@ class AudioRecordingService {
         guard let inputNode = inputNode else { return }
 
         let format = inputNode.outputFormat(forBus: 0)
+
+        // Store sample rate for stress analysis
+        recordedSampleRate = Int(format.sampleRate)
+
+        // Clear previous recording samples
+        recordedSamples.removeAll()
 
         // Create recording file
         recordingURL = createRecordingURL()
@@ -152,10 +179,15 @@ class AudioRecordingService {
         // Calculate RMS for each frame
         var samples: [Float] = []
         for i in 0..<frameCount {
-            samples.append(abs(channelData[i]))
+            samples.append(channelData[i])
         }
 
-        sampleBuffer.append(contentsOf: samples)
+        // Store raw samples for stress analysis (keep signed values for pitch detection)
+        recordedSamples.append(contentsOf: samples)
+
+        // Use absolute values for visualization
+        let absSamples: [Float] = samples.map { abs($0) }
+        sampleBuffer.append(contentsOf: absSamples)
 
         // Update visualization when we have enough samples
         while sampleBuffer.count >= samplesPerBar {
@@ -202,6 +234,12 @@ class AudioRecordingService {
         // Gradually reset samples for smooth animation
         audioSamples = Array(repeating: 0, count: 33)
         sampleBuffer.removeAll()
+        // Note: recordedSamples is NOT cleared here - it's needed for stress analysis after recording stops
+    }
+
+    /// Clear recorded samples after stress analysis is complete
+    func clearRecordedSamples() {
+        recordedSamples.removeAll()
     }
 
     func getRecordingURL() -> URL? {

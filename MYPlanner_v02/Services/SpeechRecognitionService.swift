@@ -4,19 +4,24 @@
 //
 //  Speech-to-text conversion using Apple's Speech framework
 //
+//  Note: Uses types from Core/Models:
+//  - LocalSpeechResult (from LocalSpeechResult.swift)
+//  - LocalSpeechSegment (from LocalSpeechResult.swift)
+//
 
 import Foundation
 import Speech
 import AVFoundation
 
-struct SpeechRecognitionResult {
+// Local result type for this service (to avoid conflict with Core model)
+struct LocalSpeechResult {
     let transcription: String
     let confidence: Float
-    let segments: [SpeechSegment]
+    let segments: [LocalSpeechSegment]
     let isFinal: Bool
 }
 
-struct SpeechSegment {
+struct LocalSpeechSegment {
     let text: String
     let confidence: Float
     let timestamp: TimeInterval
@@ -38,7 +43,7 @@ class SpeechRecognitionService {
     private var recognitionTask: SFSpeechRecognitionTask?
     private var audioEngine: AVAudioEngine?
 
-    private var onResult: ((SpeechRecognitionResult) -> Void)?
+    private var onResult: ((LocalSpeechResult) -> Void)?
 
     // MARK: - Initialization
 
@@ -76,36 +81,49 @@ class SpeechRecognitionService {
 
     // MARK: - Recognition from Audio File
 
-    func recognizeFromFile(url: URL) async -> SpeechRecognitionResult? {
+    func recognizeFromFile(url: URL) async -> LocalSpeechResult? {
+        print("🎙️ SpeechRecognitionService: Starting recognition from file: \(url.lastPathComponent)")
+
         guard permissionGranted else {
             error = "Speech recognition not authorized"
+            print("❌ SpeechRecognitionService: Not authorized")
             return nil
         }
 
         guard let recognizer = speechRecognizer, recognizer.isAvailable else {
             error = "Speech recognizer not available"
+            print("❌ SpeechRecognitionService: Recognizer not available")
             return nil
         }
+
+        print("🎙️ SpeechRecognitionService: Recognizer available, locale: \(recognizer.locale.identifier)")
 
         return await withCheckedContinuation { continuation in
             let request = SFSpeechURLRecognitionRequest(url: url)
             request.shouldReportPartialResults = false
 
+            var hasResumed = false
+
             recognizer.recognitionTask(with: request) { result, error in
+                // Prevent multiple resumes
+                guard !hasResumed else { return }
+
                 if let error = error {
-                    print("Speech recognition error: \(error)")
+                    print("❌ SpeechRecognitionService: Recognition error: \(error.localizedDescription)")
+                    hasResumed = true
                     continuation.resume(returning: nil)
                     return
                 }
 
                 guard let result = result else {
-                    continuation.resume(returning: nil)
                     return
                 }
 
+                print("🎙️ SpeechRecognitionService: Got result, isFinal: \(result.isFinal), text: \(result.bestTranscription.formattedString)")
+
                 if result.isFinal {
                     let segments = result.bestTranscription.segments.map { segment in
-                        SpeechSegment(
+                        LocalSpeechSegment(
                             text: segment.substring,
                             confidence: segment.confidence,
                             timestamp: segment.timestamp,
@@ -116,13 +134,16 @@ class SpeechRecognitionService {
                     let avgConfidence = segments.isEmpty ? 0 :
                         segments.reduce(0) { $0 + $1.confidence } / Float(segments.count)
 
-                    let speechResult = SpeechRecognitionResult(
+                    let speechResult = LocalSpeechResult(
                         transcription: result.bestTranscription.formattedString,
                         confidence: avgConfidence,
                         segments: segments,
                         isFinal: true
                     )
 
+                    print("✅ SpeechRecognitionService: Final result - \"\(speechResult.transcription)\" (confidence: \(avgConfidence))")
+
+                    hasResumed = true
                     continuation.resume(returning: speechResult)
                 }
             }
@@ -131,13 +152,13 @@ class SpeechRecognitionService {
 
     // MARK: - Real-time Recognition
 
-    func startRealTimeRecognition(onResult: @escaping (SpeechRecognitionResult) -> Void) throws {
+    func startRealTimeRecognition(onResult: @escaping (LocalSpeechResult) -> Void) throws {
         guard permissionGranted else {
-            throw SpeechRecognitionError.notAuthorized
+            throw LocalSpeechRecognitionError.notAuthorized
         }
 
         guard let recognizer = speechRecognizer, recognizer.isAvailable else {
-            throw SpeechRecognitionError.recognizerNotAvailable
+            throw LocalSpeechRecognitionError.recognizerNotAvailable
         }
 
         // Cancel any ongoing recognition
@@ -147,12 +168,12 @@ class SpeechRecognitionService {
 
         audioEngine = AVAudioEngine()
         guard let audioEngine = audioEngine else {
-            throw SpeechRecognitionError.audioEngineError
+            throw LocalSpeechRecognitionError.audioEngineError
         }
 
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         guard let recognitionRequest = recognitionRequest else {
-            throw SpeechRecognitionError.requestCreationFailed
+            throw LocalSpeechRecognitionError.requestCreationFailed
         }
 
         recognitionRequest.shouldReportPartialResults = true
@@ -180,7 +201,7 @@ class SpeechRecognitionService {
                 self.transcription = result.bestTranscription.formattedString
 
                 let segments = result.bestTranscription.segments.map { segment in
-                    SpeechSegment(
+                    LocalSpeechSegment(
                         text: segment.substring,
                         confidence: segment.confidence,
                         timestamp: segment.timestamp,
@@ -191,7 +212,7 @@ class SpeechRecognitionService {
                 let avgConfidence = segments.isEmpty ? 0 :
                     segments.reduce(0) { $0 + $1.confidence } / Float(segments.count)
 
-                let speechResult = SpeechRecognitionResult(
+                let speechResult = LocalSpeechResult(
                     transcription: result.bestTranscription.formattedString,
                     confidence: avgConfidence,
                     segments: segments,
@@ -227,11 +248,11 @@ class SpeechRecognitionService {
 
     // MARK: - Text Comparison
 
-    static func compareTexts(expected: String, actual: String) -> TextComparisonResult {
+    static func compareTexts(expected: String, actual: String) -> LocalTextComparisonResult {
         let expectedWords = expected.lowercased().split(separator: " ").map(String.init)
         let actualWords = actual.lowercased().split(separator: " ").map(String.init)
 
-        var wordMatches: [WordMatch] = []
+        var wordMatches: [LocalWordMatch] = []
         var matchedActualIndices = Set<Int>()
 
         for (expectedIndex, expectedWord) in expectedWords.enumerated() {
@@ -248,14 +269,14 @@ class SpeechRecognitionService {
 
             if let match = bestMatch {
                 matchedActualIndices.insert(match.index)
-                wordMatches.append(WordMatch(
+                wordMatches.append(LocalWordMatch(
                     expectedWord: expectedWord,
                     actualWord: actualWords[match.index],
                     score: match.score,
                     position: expectedIndex
                 ))
             } else {
-                wordMatches.append(WordMatch(
+                wordMatches.append(LocalWordMatch(
                     expectedWord: expectedWord,
                     actualWord: nil,
                     score: 0,
@@ -267,7 +288,7 @@ class SpeechRecognitionService {
         let totalScore = wordMatches.isEmpty ? 0 :
             wordMatches.reduce(0) { $0 + $1.score } / Double(wordMatches.count)
 
-        return TextComparisonResult(
+        return LocalTextComparisonResult(
             overallScore: totalScore,
             wordMatches: wordMatches,
             expectedWordCount: expectedWords.count,
@@ -313,9 +334,9 @@ class SpeechRecognitionService {
     }
 }
 
-// MARK: - Supporting Types
+// MARK: - Supporting Types (Local to this service)
 
-struct WordMatch {
+struct LocalWordMatch {
     let expectedWord: String
     let actualWord: String?
     let score: Double
@@ -327,9 +348,9 @@ struct WordMatch {
     var needsWork: Bool { score < 0.6 }
 }
 
-struct TextComparisonResult {
+struct LocalTextComparisonResult {
     let overallScore: Double
-    let wordMatches: [WordMatch]
+    let wordMatches: [LocalWordMatch]
     let expectedWordCount: Int
     let actualWordCount: Int
 
@@ -342,7 +363,7 @@ struct TextComparisonResult {
     }
 }
 
-enum SpeechRecognitionError: Error, LocalizedError {
+enum LocalSpeechRecognitionError: Error, LocalizedError {
     case notAuthorized
     case recognizerNotAvailable
     case audioEngineError

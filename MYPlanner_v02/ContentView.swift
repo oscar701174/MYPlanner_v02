@@ -17,8 +17,8 @@ struct ContentView: View {
             switch selectedTab {
             case .home:
                 HomeScreen(selectedTab: $selectedTab)
-            case .practice:
-                PracticeScreen(selectedTab: $selectedTab)
+            case .myExpressions:
+                MyExpressionsScreen(selectedTab: $selectedTab)
             case .progress:
                 ProgressScreen(selectedTab: $selectedTab)
             }
