@@ -97,14 +97,18 @@ struct WordCardView: View {
     ZStack {
         Color.appBackground.ignoresSafeArea()
         VStack(spacing: 12) {
-            ForEach(Array(Word.sampleWords.enumerated()), id: \.element.expression) { index, word in
-                WordCardView(
-                    word: word,
-                    index: index,
-                    onPractice: {},
-                    onDelete: {}
-                )
-            }
+            // Preview with sample Word (not from database)
+            WordCardView(
+                word: Word(
+                    expression: "Serendipity",
+                    translation: "Finding good things by chance",
+                    phonetic: "/ˌserənˈdɪpɪti/",
+                    status: .learning
+                ),
+                index: 0,
+                onPractice: {},
+                onDelete: {}
+            )
         }
         .padding()
     }

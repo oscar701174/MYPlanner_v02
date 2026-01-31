@@ -16,12 +16,12 @@ struct ScheduleCardView: View {
             onTap?()
         } label: {
             HStack(spacing: 12) {
-                // Category Icon
-                Image(systemName: schedule.category.icon)
+                // Category Icon (CustomCategory 우선 사용)
+                Image(systemName: schedule.categoryIcon)
                     .font(.system(size: 16))
-                    .foregroundColor(schedule.category.color)
+                    .foregroundColor(schedule.categoryColor)
                     .frame(width: 36, height: 36)
-                    .background(schedule.category.color.opacity(0.15))
+                    .background(schedule.categoryColor.opacity(0.15))
                     .cornerRadius(8)
 
                 // Title and Memo

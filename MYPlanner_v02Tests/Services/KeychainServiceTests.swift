@@ -14,12 +14,19 @@ final class KeychainServiceTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        // Set default provider for tests
+        UserDefaults.standard.set("Alan", forKey: "selectedAIProvider")
         sut = KeychainService(service: "com.myplanner.test")
     }
 
     override func tearDown() {
         sut.delete(forKey: "test_key")
         sut.deleteAPIKey()
+        // Clean up all provider keys
+        sut.deleteAPIKey(for: .openai)
+        sut.deleteAPIKey(for: .alan)
+        sut.deleteAPIKey(for: .azure)
+        UserDefaults.standard.removeObject(forKey: "selectedAIProvider")
         sut = nil
         super.tearDown()
     }
@@ -240,5 +247,41 @@ final class KeychainServiceTests: XCTestCase {
 
         // Assert
         XCTAssertEqual(retrieved, "second_value")
+    }
+
+    // MARK: - Provider-specific API Key Tests
+
+    func test_saveAPIKey_forSpecificProvider_savesCorrectly() {
+        // Arrange
+        let openAIKey = "sk-openai-test-key"
+        let alanKey = "alan-client-id"
+
+        // Act
+        sut.saveAPIKey(openAIKey, for: .openai)
+        sut.saveAPIKey(alanKey, for: .alan)
+
+        // Assert
+        XCTAssertEqual(sut.retrieveAPIKey(for: .openai), openAIKey)
+        XCTAssertEqual(sut.retrieveAPIKey(for: .alan), alanKey)
+    }
+
+    func test_retrieveAPIKey_usesCurrentProvider() {
+        // Arrange
+        let openAIKey = "sk-openai-test-key"
+        let alanKey = "alan-client-id"
+        sut.saveAPIKey(openAIKey, for: .openai)
+        sut.saveAPIKey(alanKey, for: .alan)
+
+        // Act - Switch to OpenAI provider
+        UserDefaults.standard.set("OpenAI", forKey: "selectedAIProvider")
+        let retrievedOpenAI = sut.retrieveAPIKey()
+
+        // Act - Switch to Alan provider
+        UserDefaults.standard.set("Alan", forKey: "selectedAIProvider")
+        let retrievedAlan = sut.retrieveAPIKey()
+
+        // Assert
+        XCTAssertEqual(retrievedOpenAI, openAIKey)
+        XCTAssertEqual(retrievedAlan, alanKey)
     }
 }

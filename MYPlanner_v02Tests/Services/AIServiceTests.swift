@@ -46,11 +46,14 @@ final class AIServiceTests: XCTestCase {
         // Use real KeychainService with test service identifier
         testKeychain = KeychainService(service: "com.myplanner.test")
         testKeychain.saveAPIKey("test-api-key-12345")
+        // Set default provider to Alan for tests (uses existing response format)
+        UserDefaults.standard.set("Alan", forKey: "selectedAIProvider")
         sut = AIService(session: mockSession, keychain: testKeychain)
     }
 
     override func tearDown() {
         testKeychain.deleteAPIKey()
+        UserDefaults.standard.removeObject(forKey: "selectedAIProvider")
         sut = nil
         mockSession = nil
         testKeychain = nil
@@ -318,5 +321,32 @@ final class AIServiceTests: XCTestCase {
 
         // Assert
         XCTAssertEqual(error.errorDescription, "Custom error message")
+    }
+
+    // MARK: - OpenAI Response Format Tests
+
+    func test_generateExpression_withOpenAIFormat_returnsText() async throws {
+        // Arrange - Set provider to OpenAI
+        UserDefaults.standard.set("OpenAI", forKey: "selectedAIProvider")
+        sut = AIService(session: mockSession, keychain: testKeychain)
+
+        let mockResponseJSON: String = """
+        {
+            "choices": [
+                {
+                    "message": {
+                        "content": "This is an OpenAI response."
+                    }
+                }
+            ]
+        }
+        """
+        mockSession.mockData = mockResponseJSON.data(using: .utf8)
+
+        // Act
+        let result: String = try await sut.generateExpression(for: "테스트")
+
+        // Assert
+        XCTAssertEqual(result, "This is an OpenAI response.")
     }
 }

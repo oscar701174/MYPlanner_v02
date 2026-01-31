@@ -180,6 +180,14 @@ enum SettingsScreenIdentifiers {
     static let dangerZoneTitle = "settings_danger_zone_title"
     static let clearDataButton = "settings_clear_data_button"
     static let clearDataConfirmation = "settings_clear_data_confirmation"
+
+    // Voice Section
+    static let voiceSection = "settings_voice_section"
+    static let voiceTitle = "settings_voice_title"
+    static let currentVoiceLabel = "settings_current_voice_label"
+    static let voiceQualityLabel = "settings_voice_quality_label"
+    static let downloadVoicesButton = "settings_download_voices_button"
+    static let testVoiceButton = "settings_test_voice_button"
 }
 
 // MARK: - Calendar Screen Identifiers

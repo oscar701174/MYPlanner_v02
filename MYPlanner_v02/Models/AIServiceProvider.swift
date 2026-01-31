@@ -2,51 +2,67 @@
 //  AIServiceProvider.swift
 //  MYPlanner_v02
 //
-//  Enum defining available AI service providers for speech analysis
+//  ============================================================
+//  Model: AI 서비스 제공자 정의
+//  ============================================================
+//
+//  사용 위치:
+//  - SettingsScreen: Provider 선택
+//  - AIServiceSectionView: Provider 목록 표시
+//  - AIService: baseURL 결정
+//
+//  지원 Provider:
+//  - OpenAI: GPT-4 API
+//  - Alan: KDT API (Azure Functions)
+//  - Azure: Azure OpenAI Service
 //
 
 import Foundation
 
 enum AIServiceProvider: String, CaseIterable, Identifiable {
     case openai = "OpenAI"
-    case anthropic = "Anthropic"
-    case google = "Google"
+    case alan = "Alan"
     case azure = "Azure"
-    case local = "Local"
 
     var id: String { rawValue }
 
     var displayName: String {
         switch self {
         case .openai: return "OpenAI"
-        case .anthropic: return "Anthropic"
-        case .google: return "Google Cloud"
-        case .azure: return "Azure AI"
-        case .local: return "Local (On-device)"
+        case .alan: return "Alan"
+        case .azure: return "Azure"
         }
     }
 
     var description: String {
         switch self {
         case .openai: return "GPT-4 and Whisper API"
-        case .anthropic: return "Claude API"
-        case .google: return "Gemini and Speech-to-Text"
-        case .azure: return "Azure Cognitive Services"
-        case .local: return "On-device processing (no API key required)"
+        case .alan: return "KDT API Service"
+        case .azure: return "Azure OpenAI Service"
         }
     }
 
     var requiresAPIKey: Bool {
-        self != .local
+        true
     }
 
     var apiKeyPlaceholder: String {
         switch self {
         case .openai: return "sk-..."
-        case .anthropic: return "sk-ant-..."
-        case .google: return "AIza..."
+        case .alan: return "Enter your client ID"
         case .azure: return "Enter your Azure key"
-        case .local: return ""
+        }
+    }
+
+    /// API baseURL for each provider
+    var baseURL: String {
+        switch self {
+        case .openai:
+            return "https://api.openai.com/v1/chat/completions"
+        case .alan:
+            return "https://kdt-api-function.azurewebsites.net/api/v1/question"
+        case .azure:
+            return "https://your-resource.openai.azure.com/openai/deployments/your-deployment/chat/completions?api-version=2024-02-15-preview"
         }
     }
 }

@@ -277,79 +277,21 @@ struct ScheduleDetailView: View {
                 }
             } catch AIServiceError.noAPIKey {
                 await MainActor.run {
-                    errorMessage = "API 키가 설정되지 않았습니다. 설정에서 API 키를 입력해주세요."
+                    errorMessage = "API 키가 설정되지 않았습니다. Settings에서 API 키를 입력해주세요."
                     isGenerating = false
-                    // Fallback to mock expressions
-                    generateMockExpressions()
                 }
             } catch {
                 await MainActor.run {
                     errorMessage = "표현 생성 실패: \(error.localizedDescription)"
                     isGenerating = false
-                    // Fallback to mock expressions
-                    generateMockExpressions()
                 }
             }
         }
     }
 
-    private func generateMockExpressions() {
-        let mockExpressions: [String] = createMockExpressions()
-
-        // Clear existing expressions
-        schedule.expressions.removeAll()
-
-        // Add new expressions
-        for expressionText in mockExpressions {
-            let expression = Expression(
-                english: expressionText,
-                schedule: schedule
-            )
-            modelContext.insert(expression)
-            schedule.expressions.append(expression)
-        }
-
-        try? modelContext.save()
-    }
-
-    private func createMockExpressions() -> [String] {
-        // Generate context-aware expressions based on schedule
-        let categoryContext: String = schedule.category.englishName.lowercased()
-
-        // Mock expressions based on category
-        switch schedule.category {
-        case .meeting:
-            return [
-                "I need to prepare for the \(categoryContext).",
-                "Let me get ready for the \(categoryContext).",
-                "I have an important \(categoryContext) today."
-            ]
-        case .work:
-            return [
-                "I'm going to work on this project.",
-                "I need to finish this task by today.",
-                "Let me focus on my work assignments."
-            ]
-        case .health:
-            return [
-                "I'm going to exercise today.",
-                "Let me take care of my health.",
-                "I need to stay healthy and active."
-            ]
-        case .personal:
-            return [
-                "I have some personal matters to attend to.",
-                "Let me handle this personal task.",
-                "I need some time for myself."
-            ]
-        case .other:
-            return [
-                "I have something to do today.",
-                "Let me take care of this task.",
-                "I need to get this done."
-            ]
-        }
-    }
+    // Mock expressions 제거됨 (2025-01-30)
+    // 이제 AI 서비스가 실패하면 에러 메시지만 표시하고,
+    // 사용자가 Settings에서 API 키를 설정하도록 유도
 
     private func deleteSchedule() {
         modelContext.delete(schedule)

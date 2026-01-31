@@ -2,7 +2,21 @@
 //  AIService.swift
 //  MYPlanner_v02
 //
-//  Claude API Integration for generating English expressions
+//  ============================================================
+//  Service: AI API 연동
+//  ============================================================
+//
+//  사용 위치:
+//  - ScheduleDetailView: 표현 생성 요청
+//  - AIServiceSectionView: 연결 테스트
+//
+//  지원 Provider:
+//  - OpenAI: GPT-4 API (POST, Bearer token)
+//  - Alan: KDT API (GET, query parameter)
+//  - Azure: Azure OpenAI (POST, api-key header)
+//
+//  Provider별 baseURL은 AIServiceProvider.baseURL에서 가져옴
+//  선택된 Provider는 @AppStorage("selectedAIProvider")에 저장됨
 //
 
 import Foundation
@@ -21,6 +35,7 @@ enum AIServiceError: Error, LocalizedError {
     case noAPIKey
     case invalidResponse
     case apiError(String)
+    case unsupportedProvider
 
     var errorDescription: String? {
         switch self {
@@ -30,6 +45,8 @@ enum AIServiceError: Error, LocalizedError {
             return "Invalid response from server"
         case .apiError(let message):
             return message
+        case .unsupportedProvider:
+            return "Unsupported AI provider"
         }
     }
 }
@@ -42,8 +59,18 @@ struct AIService {
 
     private let session: URLSessionProtocol
     private let keychain: KeychainService
-    private let baseURL: String = "https://kdt-api-function.azurewebsites.net/api/v1/question"
-    private let model: String = "claude-sonnet-4-20250514"
+    private let model: String = "gpt-4"
+
+    /// 현재 선택된 Provider (Settings에서 설정)
+    private var currentProvider: AIServiceProvider {
+        let rawValue = UserDefaults.standard.string(forKey: "selectedAIProvider") ?? AIServiceProvider.alan.rawValue
+        return AIServiceProvider(rawValue: rawValue) ?? .alan
+    }
+
+    /// Provider에 따른 baseURL
+    private var baseURL: String {
+        currentProvider.baseURL
+    }
 
     // MARK: - Initialization
 
@@ -92,12 +119,17 @@ struct AIService {
             print("[AIService] JSON keys: \(jsonObject.keys)")
         }
 
-        // First try: Claude format with content array
-        if let claudeResponse: ClaudeResponse = try? JSONDecoder().decode(ClaudeResponse.self, from: data),
+        // First try: OpenAI format (choices[0].message.content)
+        if let openAIResponse = try? JSONDecoder().decode(OpenAIResponse.self, from: data),
+           let content = openAIResponse.choices.first?.message.content {
+            text = content
+        }
+        // Second try: Claude format with content array
+        else if let claudeResponse: ClaudeResponse = try? JSONDecoder().decode(ClaudeResponse.self, from: data),
            let content: String = claudeResponse.content.first?.text {
             text = content
         }
-        // Second try: Simple response with common field names
+        // Third try: Simple response with common field names
         else if let jsonObject: [String: Any] = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             if let content: String = jsonObject["content"] as? String {
                 text = content
@@ -118,7 +150,7 @@ struct AIService {
                 throw AIServiceError.invalidResponse
             }
         }
-        // Third try: Plain text response
+        // Fourth try: Plain text response
         else if let plainText: String = String(data: data, encoding: .utf8), !plainText.isEmpty {
             text = plainText
         }
@@ -170,24 +202,87 @@ struct AIService {
     // MARK: - Private Methods
 
     private func buildRequest(for schedule: String, apiKey: String) throws -> URLRequest {
-        // Build content query matching API format
-        let content: String = "category:\(schedule), 할일: \(schedule), 이런 상황에서 유용한 영어표현 5개. 영어문장만"
+        let prompt: String = "category:\(schedule), 할일: \(schedule), 이런 상황에서 유용한 영어표현 5개. 영어문장만"
 
-        // Build URL with query parameters
-        var components: URLComponents? = URLComponents(string: baseURL)
-        components?.queryItems = [
-            URLQueryItem(name: "content", value: content),
-            URLQueryItem(name: "client_id", value: apiKey)
-        ]
+        print("[AIService] Using provider: \(currentProvider.displayName)")
+        print("[AIService] Base URL: \(baseURL)")
 
-        guard let url: URL = components?.url else {
+        switch currentProvider {
+        case .openai:
+            return try buildOpenAIRequest(prompt: prompt, apiKey: apiKey)
+
+        case .alan:
+            return try buildAlanRequest(prompt: prompt, apiKey: apiKey)
+
+        case .azure:
+            return try buildAzureRequest(prompt: prompt, apiKey: apiKey)
+        }
+    }
+
+    /// OpenAI API 요청 (POST, Bearer token)
+    private func buildOpenAIRequest(prompt: String, apiKey: String) throws -> URLRequest {
+        guard let url = URL(string: baseURL) else {
             throw AIServiceError.invalidResponse
         }
 
-        print("[AIService] Request URL: \(url.absoluteString)")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
 
-        var request: URLRequest = URLRequest(url: url)
+        let body: [String: Any] = [
+            "model": model,
+            "messages": [
+                ["role": "user", "content": prompt]
+            ],
+            "max_tokens": 1000
+        ]
+
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        print("[AIService] OpenAI Request URL: \(url.absoluteString)")
+
+        return request
+    }
+
+    /// Alan (KDT) API 요청 (GET, query parameter)
+    private func buildAlanRequest(prompt: String, apiKey: String) throws -> URLRequest {
+        var components = URLComponents(string: baseURL)
+        components?.queryItems = [
+            URLQueryItem(name: "content", value: prompt),
+            URLQueryItem(name: "client_id", value: apiKey)
+        ]
+
+        guard let url = components?.url else {
+            throw AIServiceError.invalidResponse
+        }
+
+        var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        print("[AIService] Alan Request URL: \(url.absoluteString)")
+
+        return request
+    }
+
+    /// Azure OpenAI API 요청 (POST, api-key header)
+    private func buildAzureRequest(prompt: String, apiKey: String) throws -> URLRequest {
+        guard let url = URL(string: baseURL) else {
+            throw AIServiceError.invalidResponse
+        }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(apiKey, forHTTPHeaderField: "api-key")
+
+        let body: [String: Any] = [
+            "messages": [
+                ["role": "user", "content": prompt]
+            ],
+            "max_tokens": 1000
+        ]
+
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        print("[AIService] Azure Request URL: \(url.absoluteString)")
 
         return request
     }
@@ -218,5 +313,18 @@ private struct ClaudeResponse: Decodable {
     struct Content: Decodable {
         let type: String
         let text: String
+    }
+}
+
+/// OpenAI API 응답 형식
+private struct OpenAIResponse: Decodable {
+    let choices: [Choice]
+
+    struct Choice: Decodable {
+        let message: Message
+    }
+
+    struct Message: Decodable {
+        let content: String
     }
 }

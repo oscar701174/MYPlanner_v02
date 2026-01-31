@@ -52,52 +52,28 @@ extension PracticeSession {
         formatter.dateFormat = "EEE"
         return formatter.string(from: timestamp)
     }
-}
 
-extension PracticeSession {
-    static var sampleSessions: [PracticeSession] {
+    /// 상대적 날짜 표시 (Today, Yesterday, 2 days ago 등)
+    var relativeDate: String {
         let calendar = Calendar.current
-        return [
-            PracticeSession(
-                wordExpression: "Serendipity",
-                score: 92,
-                duration: 45,
-                stressAccuracy: 0.95,
-                pronunciationAccuracy: 0.89
-            ),
-            {
-                let session = PracticeSession(
-                    wordExpression: "Ephemeral",
-                    score: 78,
-                    duration: 62,
-                    stressAccuracy: 0.80,
-                    pronunciationAccuracy: 0.76
-                )
-                session.timestamp = calendar.date(byAdding: .hour, value: -2, to: Date()) ?? Date()
-                return session
-            }(),
-            {
-                let session = PracticeSession(
-                    wordExpression: "Ubiquitous",
-                    score: 65,
-                    duration: 55,
-                    stressAccuracy: 0.68,
-                    pronunciationAccuracy: 0.62
-                )
-                session.timestamp = calendar.date(byAdding: .day, value: -1, to: Date()) ?? Date()
-                return session
-            }(),
-            {
-                let session = PracticeSession(
-                    wordExpression: "Paradigm",
-                    score: 85,
-                    duration: 38,
-                    stressAccuracy: 0.88,
-                    pronunciationAccuracy: 0.82
-                )
-                session.timestamp = calendar.date(byAdding: .day, value: -2, to: Date()) ?? Date()
-                return session
-            }()
-        ]
+        let now = Date()
+
+        if calendar.isDateInToday(timestamp) {
+            return "Today"
+        } else if calendar.isDateInYesterday(timestamp) {
+            return "Yesterday"
+        } else {
+            let components = calendar.dateComponents([.day], from: timestamp, to: now)
+            if let days = components.day, days < 7 {
+                return "\(days) days ago"
+            } else {
+                let formatter = DateFormatter()
+                formatter.dateFormat = "MMM d"
+                return formatter.string(from: timestamp)
+            }
+        }
     }
 }
+
+// 2025-01-30: sampleSessions 제거됨
+// 실제 SwiftData를 사용하여 데이터 관리

@@ -166,15 +166,7 @@ struct UpcomingSessionsView: View {
     ZStack {
         Color.appBackground.ignoresSafeArea()
         UpcomingSessionsView(
-            words: {
-                var words = Word.sampleWords
-                let calendar = Calendar.current
-                words[0].scheduledDate = Date()
-                words[1].scheduledDate = Date()
-                words[2].scheduledDate = calendar.date(byAdding: .day, value: 1, to: Date())
-                words[3].scheduledDate = calendar.date(byAdding: .day, value: 2, to: Date())
-                return words
-            }(),
+            words: [],  // Empty state preview
             limit: 5
         )
         .padding()

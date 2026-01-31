@@ -45,7 +45,6 @@ class CMUDictionaryService {
     static let shared: CMUDictionaryService = CMUDictionaryService()
 
     // MARK: - Properties
-
     private var dictionary: [String: [Phoneme]] = [:]
     private(set) var isLoaded: Bool = false
     private let bundle: Bundle

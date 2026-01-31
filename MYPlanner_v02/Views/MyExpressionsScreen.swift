@@ -2,7 +2,33 @@
 //  MyExpressionsScreen.swift
 //  MYPlanner_v02
 //
-//  즐겨찾기한 영어 표현 목록 - 원래 MYPlanner의 My Words 탭과 유사
+//  ============================================================
+//  UI: 즐겨찾기한 영어 표현 목록 화면 (Tab 2)
+//  ============================================================
+//
+//  사용 위치:
+//  - TabBarView에서 "My Expressions" 탭 선택 시 표시
+//
+//  주요 기능:
+//  - 즐겨찾기한 Expression 목록 표시 (@Query with isFavorite filter)
+//  - TTS로 발음 듣기
+//  - 연습 화면으로 이동 (fullScreenCover)
+//  - 마지막 연습 결과 표시 (LastPracticeResultView)
+//
+//  포함된 컴포넌트:
+//  - MyExpressionCard: 표현 카드 (듣기, 말하기, 삭제 버튼)
+//  - AccentHighlightText: TTS 재생 중 단어 하이라이팅
+//  - LastPracticeResultView: 이전 연습 점수 표시
+//
+//  SwiftUI 패턴:
+//  - fullScreenCover(item:): 타이밍 이슈 방지
+//    ❌ fullScreenCover(isPresented:) - selectedExpression이 nil일 수 있음
+//    ✅ fullScreenCover(item:) - expression이 non-nil 보장
+//
+//  2025-01-30 수정사항:
+//  - fullScreenCover(isPresented:) → fullScreenCover(item:) 변경
+//  - showPracticeScreen 상태 변수 제거
+//  - Mock 데이터 표시 버그 수정
 //
 
 import SwiftUI
@@ -45,6 +71,10 @@ struct MyExpressionsScreen: View {
             }
         }
         .preferredColorScheme(.dark)
+        // fullScreenCover(item:) 패턴 사용
+        // - selectedExpression이 non-nil일 때만 표시
+        // - expression 파라미터가 non-nil 보장됨
+        // - 이전 fullScreenCover(isPresented:)는 타이밍 이슈로 Mock 데이터 표시 문제 발생
         .fullScreenCover(item: $selectedExpression) { expression in
             PracticeScreen(
                 selectedTab: $practiceTab,

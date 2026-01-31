@@ -108,6 +108,24 @@ class TTSService: NSObject {
         }
     }
 
+    /// Refresh voice selection (call after downloading new voices)
+    func refreshVoice() {
+        let previousVoice = currentVoiceName
+        bestVoice = findBestVoice()
+        currentVoiceName = bestVoice?.name ?? "Default"
+
+        if previousVoice != currentVoiceName {
+            print("🔊 [TTSService] Voice upgraded: \(previousVoice) → \(currentVoiceName)")
+        } else {
+            print("🔊 [TTSService] Voice refreshed: \(currentVoiceName) (no change)")
+        }
+    }
+
+    /// Get current voice quality
+    var currentVoiceQuality: AVSpeechSynthesisVoiceQuality {
+        bestVoice?.quality ?? .default
+    }
+
     // MARK: - Public Methods
 
     func speak(_ text: String) {

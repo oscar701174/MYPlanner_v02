@@ -8,6 +8,7 @@
 
 import Foundation
 import SwiftData
+import SwiftUI
 
 @Model
 final class Schedule: Identifiable {
@@ -18,13 +19,37 @@ final class Schedule: Identifiable {
     var memo: String
     var createdAt: Date
 
+    /// CustomCategory 참조 (옵셔널 - 마이그레이션 호환성)
+    var customCategory: CustomCategory?
+
     /// 이 일정에서 생성된 영어 표현들
     @Relationship(deleteRule: .cascade, inverse: \Expression.schedule)
     var expressions: [Expression] = []
 
+    /// 기존 enum Category (하위 호환성 유지)
     var category: Category {
         get { Category(rawValue: categoryRaw) ?? .other }
         set { categoryRaw = newValue.rawValue }
+    }
+
+    /// 카테고리 이름 (CustomCategory 우선, 없으면 기존 Category)
+    var categoryName: String {
+        customCategory?.name ?? category.displayName
+    }
+
+    /// 카테고리 영문명
+    var categoryEnglishName: String {
+        customCategory?.englishName ?? category.englishName
+    }
+
+    /// 카테고리 아이콘
+    var categoryIcon: String {
+        customCategory?.iconName ?? category.icon
+    }
+
+    /// 카테고리 색상
+    var categoryColor: Color {
+        customCategory?.color ?? category.color
     }
 
     init(
@@ -32,6 +57,7 @@ final class Schedule: Identifiable {
         title: String,
         date: Date = Date(),
         category: Category = .other,
+        customCategory: CustomCategory? = nil,
         memo: String = "",
         createdAt: Date = Date()
     ) {
@@ -39,6 +65,7 @@ final class Schedule: Identifiable {
         self.title = title
         self.date = date
         self.categoryRaw = category.rawValue
+        self.customCategory = customCategory
         self.memo = memo
         self.createdAt = createdAt
     }
@@ -96,38 +123,5 @@ extension Schedule {
     }
 }
 
-// MARK: - Sample Data
-
-extension Schedule {
-    static var sampleSchedules: [Schedule] {
-        [
-            {
-                let schedule = Schedule(
-                    title: "제품 회의 준비",
-                    date: Date(),
-                    category: .meeting,
-                    memo: "Q1 제품 로드맵 발표"
-                )
-                return schedule
-            }(),
-            {
-                let schedule = Schedule(
-                    title: "요가 수업",
-                    date: Calendar.current.date(byAdding: .day, value: 1, to: Date())!,
-                    category: .health,
-                    memo: "오후 6시 수업"
-                )
-                return schedule
-            }(),
-            {
-                let schedule = Schedule(
-                    title: "팀 점심 식사",
-                    date: Calendar.current.date(byAdding: .day, value: 2, to: Date())!,
-                    category: .work,
-                    memo: "신입 환영회"
-                )
-                return schedule
-            }()
-        ]
-    }
-}
+// 2025-01-30: sampleSchedules 제거됨
+// 실제 SwiftData를 사용하여 데이터 관리

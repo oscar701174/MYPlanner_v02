@@ -121,10 +121,7 @@ struct SelectedDateExpressionsView: View {
         Color.appBackground.ignoresSafeArea()
         SelectedDateExpressionsView(
             selectedDate: Date(),
-            words: Word.sampleWords.map { word in
-                word.scheduledDate = Date()
-                return word
-            },
+            words: [],  // Empty state preview
             onPractice: { _ in }
         )
         .padding()

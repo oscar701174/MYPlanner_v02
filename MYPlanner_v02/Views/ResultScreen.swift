@@ -2,7 +2,40 @@
 //  ResultScreen.swift
 //  MYPlanner_v02
 //
-//  Result screen showing pronunciation analysis
+//  ============================================================
+//  UI: 발음 분석 결과 화면 (Full Screen Cover로 표시)
+//  ============================================================
+//
+//  사용 위치:
+//  - PracticeScreen에서 녹음 완료 후 fullScreenCover로 표시
+//
+//  주요 기능:
+//  - 음성 인식 결과 분석 및 점수 계산
+//  - 강세 패턴 비교 (Expected vs Spoken)
+//  - 단어별 발음 정확도 표시
+//  - PracticeRecord 저장 (Expression 연습 기록)
+//
+//  포함된 컴포넌트:
+//  - ScoreCircleView: 점수 원형 게이지 (Fluency/Accuracy)
+//  - StressComparisonCard: 강세 패턴 비교 차트
+//  - WordChipView: 단어별 점수 칩
+//
+//  데이터 흐름:
+//  1. PracticeScreen → PracticeResult (녹음 데이터)
+//  2. SpeechRecognitionService → 음성 인식
+//  3. SpokenStressAnalyzer → 강세 분석
+//  4. ScoringService → 점수 계산
+//  5. PracticeRecord 저장 → SwiftData
+//
+//  SwiftUI 패턴:
+//  - fullScreenCover(isPresented:) + expression 전달로 Try Again 지원
+//  - @Environment(\.modelContext)로 SwiftData 저장
+//  - Task + async/await로 비동기 분석
+//
+//  2025-01-30 수정사항:
+//  - recognizedText @State 추가
+//  - PracticeRecord 저장 로직 추가 (updateWordProgress)
+//  - Try Again 시 expression 전달
 //
 
 import SwiftUI
@@ -77,7 +110,13 @@ struct ResultScreen: View {
             )
         }
         .task {
+            print("📊 ResultScreen: .task started")
             await analyzeRecording()
+            print("📊 ResultScreen: .task completed")
+        }
+        .onAppear {
+            print("📊 ResultScreen: onAppear called")
+            print("📊 ResultScreen: practiceResult = \(practiceResult != nil ? "exists" : "nil")")
         }
     }
 
@@ -379,6 +418,14 @@ struct ResultScreen: View {
         )
     }
 
+    /// 연습 결과를 저장하고 Word/Expression 진행 상태를 업데이트
+    ///
+    /// 이 함수는 다음 작업을 수행합니다:
+    /// 1. Word가 있으면 practiceCount, lastPracticed, bestScore 업데이트
+    /// 2. Expression이 있으면 PracticeRecord 생성 및 저장
+    /// 3. PracticeSession 생성 (전체 연습 기록)
+    ///
+    /// 중요: hasUpdatedWord 플래그로 중복 저장 방지
     private func updateWordProgress() {
         guard !hasUpdatedWord else { return }
         hasUpdatedWord = true
@@ -399,6 +446,8 @@ struct ResultScreen: View {
         }
 
         // Save practice record for Expression
+        // 2025-01-30: Expression 연습 기록을 SwiftData에 저장
+        // MyExpressionsScreen에서 마지막 연습 결과를 표시하기 위해 필요
         if let expression = practiceResult?.expression {
             // Convert LocalWordScore to WordResult
             let wordResults: [WordResult] = pronunciationScore?.wordScores.map { localScore in

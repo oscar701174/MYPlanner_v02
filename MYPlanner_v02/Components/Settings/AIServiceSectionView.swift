@@ -175,6 +175,11 @@ struct AIServiceSectionView: View {
         .onAppear {
             loadAPIKey()
         }
+        .onChange(of: selectedProvider) { _, _ in
+            // Provider 변경 시 해당 Provider의 API 키 로드
+            loadAPIKey()
+            connectionStatus = .idle
+        }
         .animation(.easeInOut(duration: 0.3), value: showSaveConfirmation)
     }
 
@@ -243,7 +248,7 @@ struct AIServiceSectionView: View {
     ZStack {
         Color.appBackground.ignoresSafeArea()
         AIServiceSectionView(
-            selectedProvider: .constant(.openai),
+            selectedProvider: .constant(.alan),
             apiKey: .constant("")
         )
         .padding()

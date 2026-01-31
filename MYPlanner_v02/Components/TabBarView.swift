@@ -2,8 +2,30 @@
 //  TabBarView.swift
 //  MYPlanner_v02
 //
-//  Custom tab bar component
-//  Independent component with built-in accessibility support
+//  ============================================================
+//  Component: 커스텀 탭 바
+//  ============================================================
+//
+//  사용 위치:
+//  - HomeScreen, MyExpressionsScreen, ProgressScreen 하단에 표시
+//  - PracticeScreen 하단에 표시
+//
+//  주요 기능:
+//  - 3개 탭 표시 (Home, My Expressions, Progress)
+//  - 선택된 탭 상태 관리 (@Binding selectedTab)
+//  - 접근성 지원 (accessibilityIdentifier)
+//
+//  포함된 컴포넌트:
+//  - TabBarItem: 개별 탭 버튼
+//  - TabBarIcon: 탭별 아이콘 (HomeIcon, StarIcon, ChartIcon)
+//  - Triangle: 홈 아이콘의 지붕 모양
+//
+//  레이아웃:
+//  - 상단 패딩: 12pt
+//  - 하단 패딩: 8pt (iOS Safe Area가 추가 여백 제공)
+//
+//  2025-01-30 수정사항:
+//  - 하단 패딩 34pt → 8pt로 변경 (Safe Area 중복 방지)
 //
 
 import SwiftUI

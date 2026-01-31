@@ -18,6 +18,7 @@ struct MYPlanner_v02App: App {
             Schedule.self,
             Expression.self,
             PracticeRecord.self,
+            CustomCategory.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 

@@ -13,7 +13,8 @@ struct SettingsScreen: View {
     @Environment(\.modelContext) private var modelContext
 
     // AI Service Settings
-    @AppStorage("selectedAIProvider") private var selectedProviderRaw: String = AIServiceProvider.openai.rawValue
+    // 기본 Provider를 Alan으로 설정 (기존 KDT API 사용)
+    @AppStorage("selectedAIProvider") private var selectedProviderRaw: String = AIServiceProvider.alan.rawValue
     @State private var apiKey: String = ""
 
     // Notification Settings
@@ -23,7 +24,7 @@ struct SettingsScreen: View {
 
     private var selectedProvider: Binding<AIServiceProvider> {
         Binding(
-            get: { AIServiceProvider(rawValue: selectedProviderRaw) ?? .openai },
+            get: { AIServiceProvider(rawValue: selectedProviderRaw) ?? .alan },
             set: { selectedProviderRaw = $0.rawValue }
         )
     }
@@ -55,6 +56,10 @@ struct SettingsScreen: View {
                             selectedProvider: selectedProvider,
                             apiKey: $apiKey
                         )
+
+                        VoiceSectionView()
+
+                        CategorySectionView()
 
                         NotificationsSectionView(
                             practiceReminderEnabled: $practiceReminderEnabled,
@@ -107,7 +112,7 @@ struct SettingsScreen: View {
     }
 
     private func loadAPIKey() {
-        let provider = AIServiceProvider(rawValue: selectedProviderRaw) ?? .openai
+        let provider = AIServiceProvider(rawValue: selectedProviderRaw) ?? .alan
         apiKey = UserDefaults.standard.string(forKey: "apiKey_\(provider.rawValue)") ?? ""
     }
 
@@ -121,7 +126,7 @@ struct SettingsScreen: View {
             UserDefaults.standard.removePersistentDomain(forName: domain)
 
             // Reset to defaults
-            selectedProviderRaw = AIServiceProvider.openai.rawValue
+            selectedProviderRaw = AIServiceProvider.alan.rawValue
             practiceReminderEnabled = false
             dailyGoalEnabled = false
             reminderTimeInterval = 32400

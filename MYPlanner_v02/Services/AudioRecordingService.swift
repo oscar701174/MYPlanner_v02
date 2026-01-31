@@ -72,22 +72,27 @@ class AudioRecordingService {
     // MARK: - Recording Control
 
     func startRecording() {
+        print("🎙️ AudioRecordingService: startRecording() called")
         guard permissionGranted else {
-            print("Microphone permission not granted")
+            print("🎙️ AudioRecordingService: Microphone permission not granted")
             return
         }
 
         do {
+            print("🎙️ AudioRecordingService: Setting up audio session...")
             try setupAudioSession()
+            print("🎙️ AudioRecordingService: Setting up audio engine...")
             try setupAudioEngine()
+            print("🎙️ AudioRecordingService: Starting audio engine...")
             try startAudioEngine()
 
             isRecording = true
             recordingStartTime = Date()
             startDurationTimer()
+            print("🎙️ AudioRecordingService: Recording started successfully, isRecording = \(isRecording)")
 
         } catch {
-            print("Failed to start recording: \(error)")
+            print("🎙️ AudioRecordingService: Failed to start recording: \(error)")
             stopRecording()
         }
     }

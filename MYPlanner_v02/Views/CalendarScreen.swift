@@ -65,18 +65,12 @@ struct CalendarScreen: View {
                             schedulesListSection
                         }
 
-                        SelectedDateExpressionsView(
-                            selectedDate: selectedDate,
-                            words: Array(words),
-                            onPractice: { word in
-                                selectedWord = word
-                                showPracticeScreen = true
+                        // Upcoming schedules (다가오는 일정 목록)
+                        UpcomingSchedulesView(
+                            schedules: Array(schedules),
+                            onScheduleTap: { schedule in
+                                selectedSchedule = schedule
                             }
-                        )
-
-                        UpcomingSessionsView(
-                            words: Array(words),
-                            limit: 5
                         )
                     }
                     .padding(.horizontal, 16)

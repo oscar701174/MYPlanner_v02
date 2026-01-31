@@ -2,7 +2,33 @@
 //  PracticeScreen.swift
 //  MYPlanner_v02
 //
-//  Practice screen for recording pronunciation
+//  ============================================================
+//  UI: 발음 연습 화면 (Full Screen Cover로 표시)
+//  ============================================================
+//
+//  사용 위치:
+//  - ScheduleDetailView에서 표현 연습 시 fullScreenCover(item:)로 표시
+//  - MyExpressionsScreen에서 즐겨찾기 표현 연습 시 fullScreenCover(item:)로 표시
+//  - HomeScreen에서 기본 연습 시 fullScreenCover(isPresented:)로 표시
+//
+//  주요 기능:
+//  - 음성 녹음 및 실시간 파형 시각화
+//  - 연습할 문장과 발음 기호 표시
+//  - 녹음 완료 후 ResultScreen으로 결과 전달
+//
+//  포함된 컴포넌트:
+//  - SoundwaveVisualizerView: 실시간 오디오 파형 표시
+//  - RecordButton: 녹음 버튼 (누르기 애니메이션 포함)
+//
+//  SwiftUI 패턴:
+//  - fullScreenCover(item:) 사용 시 타이밍 이슈 없음 (권장)
+//  - DragGesture + LongPressGesture 조합으로 버튼 상호작용 처리
+//  - @State로 버튼 누름 상태 관리하여 애니메이션 제어
+//
+//  2025-01-30 수정사항:
+//  - StatusBarView 제거 (iOS 기본 상태 바 사용)
+//  - RecordButton 컴포넌트 추가 (누르기 애니메이션)
+//  - expression을 PracticeResult에 포함하여 데이터 흐름 유지
 //
 
 import SwiftUI
@@ -159,15 +185,21 @@ struct PracticeScreen: View {
                     isRecording: isRecording,
                     isPressed: isButtonPressed,
                     onPress: {
+                        print("🎤 RecordButton: onPress called")
                         isButtonPressed = true
                     },
                     onRelease: {
+                        print("🎤 RecordButton: onRelease called, isRecording = \(isRecording)")
                         isButtonPressed = false
                         if isRecording {
+                            print("🎤 RecordButton: Calling stopRecordingAndShowResult()")
                             stopRecordingAndShowResult()
+                        } else {
+                            print("🎤 RecordButton: Not recording, skipping stopRecordingAndShowResult()")
                         }
                     },
                     onLongPress: {
+                        print("🎤 RecordButton: onLongPress called")
                         startRecording()
                     }
                 )
@@ -221,14 +253,19 @@ struct PracticeScreen: View {
     }
 
     private func startRecording() {
+        print("🎤 PracticeScreen: startRecording() called, permissionGranted = \(permissionGranted)")
         if !permissionGranted {
+            print("🎤 PracticeScreen: Permission not granted, showing alert")
             showPermissionAlert = true
             return
         }
         audioService?.startRecording()
+        print("🎤 PracticeScreen: audioService.startRecording() called, isRecording = \(isRecording)")
     }
 
     private func stopRecordingAndShowResult() {
+        print("🎤 PracticeScreen: stopRecordingAndShowResult() called")
+
         let recordingURL = audioService?.getRecordingURL()
         let duration = audioService?.getRecordingDuration() ?? 0
 
@@ -257,7 +294,9 @@ struct PracticeScreen: View {
         // Clear samples from service after capturing
         audioService?.clearRecordedSamples()
 
+        print("🎤 PracticeScreen: Setting showResult = true")
         showResult = true
+        print("🎤 PracticeScreen: showResult is now \(showResult)")
     }
 }
 
@@ -345,6 +384,28 @@ struct SoundwaveVisualizerView: View {
 }
 
 // MARK: - Record Button with Press Animation
+//
+// RecordButton: 녹음 버튼 컴포넌트
+//
+// 기능:
+// - 누르고 있을 때 시각적 피드백 (축소 + 글로우)
+// - 녹음 중일 때 펄스 애니메이션
+// - DragGesture로 press/release 감지
+// - DispatchQueue.main.asyncAfter로 long press 감지
+//
+// 애니메이션:
+// - scaleEffect: 누르면 0.95로 축소
+// - pulseScale: 외곽 링이 확대되며 페이드아웃
+// - shadow: 녹음 중/누름 시 글로우 효과
+//
+// 사용법:
+// RecordButton(
+//     isRecording: isRecording,
+//     isPressed: isButtonPressed,
+//     onPress: { isButtonPressed = true },
+//     onRelease: { isButtonPressed = false; stopRecording() },
+//     onLongPress: { startRecording() }
+// )
 
 struct RecordButton: View {
     let isRecording: Bool
@@ -354,6 +415,7 @@ struct RecordButton: View {
     var onLongPress: () -> Void
 
     @State private var pulseScale: CGFloat = 1.0
+    @State private var longPressTriggered = false
 
     var body: some View {
         ZStack {
@@ -422,17 +484,14 @@ struct RecordButton: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { _ in
-                    if !isPressed {
+                    if !isPressed && !longPressTriggered {
+                        print("🎤 RecordButton: DragGesture onChanged - calling onPress")
                         onPress()
-                        // Start long press timer
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                            if isPressed && !isRecording {
-                                onLongPress()
-                            }
-                        }
                     }
                 }
                 .onEnded { _ in
+                    print("🎤 RecordButton: DragGesture onEnded - calling onRelease, longPressTriggered=\(longPressTriggered)")
+                    longPressTriggered = false
                     onRelease()
                 }
         )
@@ -440,6 +499,19 @@ struct RecordButton: View {
             pulseScale = 1.0
         }
         .onChange(of: isPressed) { _, newValue in
+            print("🎤 RecordButton: isPressed changed to \(newValue)")
+            if newValue {
+                // Start long press timer when pressed
+                longPressTriggered = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [self] in
+                    // Check current isPressed state (from parent binding)
+                    if isPressed && !isRecording && !longPressTriggered {
+                        print("🎤 RecordButton: Long press detected, calling onLongPress")
+                        longPressTriggered = true
+                        onLongPress()
+                    }
+                }
+            }
             if newValue || isRecording {
                 withAnimation {
                     pulseScale = 1.5
@@ -449,6 +521,7 @@ struct RecordButton: View {
             }
         }
         .onChange(of: isRecording) { _, newValue in
+            print("🎤 RecordButton: isRecording changed to \(newValue)")
             if newValue {
                 withAnimation {
                     pulseScale = 1.5

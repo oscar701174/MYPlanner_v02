@@ -62,43 +62,5 @@ final class Word {
     }
 }
 
-extension Word {
-    static var sampleWords: [Word] {
-        [
-            {
-                let word = Word(expression: "Serendipity", translation: "Finding good things by chance", phonetic: "/ˌserənˈdɪpɪti/", status: .mastered)
-                word.practiceCount = 12
-                word.bestScore = 92
-                word.lastPracticed = Calendar.current.date(byAdding: .day, value: -1, to: Date())
-                return word
-            }(),
-            {
-                let word = Word(expression: "Ephemeral", translation: "Lasting a very short time", phonetic: "/ɪˈfemərəl/", status: .learning)
-                word.practiceCount = 5
-                word.bestScore = 75
-                word.lastPracticed = Calendar.current.date(byAdding: .day, value: -2, to: Date())
-                return word
-            }(),
-            {
-                let word = Word(expression: "Ubiquitous", translation: "Present everywhere", phonetic: "/juːˈbɪkwɪtəs/", status: .needsWork)
-                word.practiceCount = 3
-                word.bestScore = 58
-                word.lastPracticed = Calendar.current.date(byAdding: .day, value: -3, to: Date())
-                return word
-            }(),
-            {
-                let word = Word(expression: "Mellifluous", translation: "Sweet sounding", phonetic: "/məˈlɪfluəs/", status: .notStarted)
-                word.practiceCount = 0
-                word.bestScore = 0
-                return word
-            }(),
-            {
-                let word = Word(expression: "Paradigm", translation: "A typical example or pattern", phonetic: "/ˈpærəˌdaɪm/", status: .learning)
-                word.practiceCount = 7
-                word.bestScore = 81
-                word.lastPracticed = Date()
-                return word
-            }()
-        ]
-    }
-}
+// 2025-01-30: sampleWords 제거됨
+// 실제 SwiftData를 사용하여 데이터 관리

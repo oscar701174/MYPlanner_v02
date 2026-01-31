@@ -104,23 +104,63 @@ extension KeychainService {
 
     private static let apiKeyIdentifier: String = "claude_api_key"
 
+    /// 현재 선택된 Provider의 API 키 저장
     @discardableResult
     func saveAPIKey(_ apiKey: String) -> Bool {
         let trimmedKey: String = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        return set(trimmedKey, forKey: Self.apiKeyIdentifier)
+        let provider = currentProvider
+        return set(trimmedKey, forKey: apiKeyIdentifier(for: provider))
     }
 
+    /// 현재 선택된 Provider의 API 키 조회
     func retrieveAPIKey() -> String? {
-        guard let key: String = getString(forKey: Self.apiKeyIdentifier) else { return nil }
+        let provider = currentProvider
+        guard let key: String = getString(forKey: apiKeyIdentifier(for: provider)) else { return nil }
         return key.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// 현재 선택된 Provider의 API 키 삭제
     @discardableResult
     func deleteAPIKey() -> Bool {
-        delete(forKey: Self.apiKeyIdentifier)
+        let provider = currentProvider
+        return delete(forKey: apiKeyIdentifier(for: provider))
     }
 
     var hasAPIKey: Bool {
         retrieveAPIKey() != nil
+    }
+
+    // MARK: - Provider-specific API Key Methods
+
+    /// 특정 Provider의 API 키 저장
+    @discardableResult
+    func saveAPIKey(_ apiKey: String, for provider: AIServiceProvider) -> Bool {
+        let trimmedKey: String = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        return set(trimmedKey, forKey: apiKeyIdentifier(for: provider))
+    }
+
+    /// 특정 Provider의 API 키 조회
+    func retrieveAPIKey(for provider: AIServiceProvider) -> String? {
+        guard let key: String = getString(forKey: apiKeyIdentifier(for: provider)) else { return nil }
+        return key.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// 특정 Provider의 API 키 삭제
+    @discardableResult
+    func deleteAPIKey(for provider: AIServiceProvider) -> Bool {
+        delete(forKey: apiKeyIdentifier(for: provider))
+    }
+
+    // MARK: - Private Helpers
+
+    /// 현재 선택된 Provider
+    private var currentProvider: AIServiceProvider {
+        let rawValue = UserDefaults.standard.string(forKey: "selectedAIProvider") ?? AIServiceProvider.alan.rawValue
+        return AIServiceProvider(rawValue: rawValue) ?? .alan
+    }
+
+    /// Provider별 Keychain 키 생성
+    private func apiKeyIdentifier(for provider: AIServiceProvider) -> String {
+        "api_key_\(provider.rawValue.lowercased())"
     }
 }
