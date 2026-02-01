@@ -240,6 +240,13 @@ struct ScheduleDetailView: View {
                         try? modelContext.save()
                     }
                 )
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(role: .destructive) {
+                        deleteExpression(expression)
+                    } label: {
+                        Label("삭제", systemImage: "trash")
+                    }
+                }
             }
         }
     }
@@ -298,6 +305,16 @@ struct ScheduleDetailView: View {
         try? modelContext.save()
         dismiss()
     }
+
+    private func deleteExpression(_ expression: Expression) {
+        withAnimation {
+            // Remove from schedule's expressions array
+            schedule.expressions.removeAll { $0.id == expression.id }
+            // Delete from context
+            modelContext.delete(expression)
+            try? modelContext.save()
+        }
+    }
 }
 
 // MARK: - Schedule Expression Card
@@ -338,9 +355,8 @@ struct ScheduleExpressionCard: View {
                 .font(.appBody)
                 .foregroundColor(.textPrimary)
 
-            // Accent with word highlighting
-            AccentTextView(
-                accent: expression.formattedAccent,
+            // Accent with rhythm group highlighting
+            RhythmGroupAccentText(
                 originalText: expression.english,
                 highlightedWord: isListening ? currentSpeakingWord : nil
             )
@@ -382,45 +398,6 @@ struct ScheduleExpressionCard: View {
         .background(Color.cardBackground)
         .cornerRadius(12)
         .animation(.easeInOut(duration: 0.15), value: currentSpeakingWord)
-    }
-}
-
-// MARK: - Accent Text View (Word-by-word highlighting)
-
-struct AccentTextView: View {
-    let accent: String
-    let originalText: String
-    let highlightedWord: String?
-
-    var body: some View {
-        // Display the formatted accent notation directly
-        // accent is already in connected speech format: "LetmeHANdlethisPERsonalTASK."
-        if let highlightedWord = highlightedWord, !highlightedWord.isEmpty {
-            // When highlighting, show word-by-word with highlight
-            let words = originalText.split(separator: " ").map(String.init)
-
-            HStack(spacing: 4) {
-                ForEach(Array(words.enumerated()), id: \.offset) { index, word in
-                    let isHighlighted = highlightedWord.lowercased() == word.lowercased() ||
-                        word.lowercased().contains(highlightedWord.lowercased())
-
-                    // Format individual word with accent
-                    let formattedWord = AccentFormatter.shared.formatWord(word, isFirstWord: index == 0)
-
-                    Text(formattedWord)
-                        .font(.appSmall)
-                        .foregroundColor(isHighlighted ? .accentMint : .accentCyan)
-                        .fontWeight(isHighlighted ? .bold : .regular)
-                        .scaleEffect(isHighlighted ? 1.1 : 1.0)
-                        .animation(.easeInOut(duration: 0.1), value: isHighlighted)
-                }
-            }
-        } else {
-            // No highlighting - show connected accent notation
-            Text(accent)
-                .font(.appSmall)
-                .foregroundColor(.accentCyan)
-        }
     }
 }
 

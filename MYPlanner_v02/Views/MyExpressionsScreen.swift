@@ -43,7 +43,6 @@ struct MyExpressionsScreen: View {
     private var favoriteExpressions: [Expression]
 
     @State private var selectedExpression: Expression?
-    @State private var practiceTab: Tab = .myExpressions
 
     // TTS Service
     @State private var ttsService = TTSService()
@@ -77,11 +76,13 @@ struct MyExpressionsScreen: View {
         // - 이전 fullScreenCover(isPresented:)는 타이밍 이슈로 Mock 데이터 표시 문제 발생
         .fullScreenCover(item: $selectedExpression) { expression in
             PracticeScreen(
-                selectedTab: $practiceTab,
+                selectedTab: $selectedTab,
                 word: nil,
                 expression: expression
             )
         }
+        // ResultScreen에서 Done 버튼 시 selectedTab이 .myExpressions로 유지되므로
+        // PracticeScreen의 onChange에서 닫히고, 이미 My Expressions에 있어서 추가 동작 불필요
     }
 
     // MARK: - Header
@@ -157,9 +158,8 @@ struct MyExpressionsScreen: View {
                             ttsService.stop()
                             selectedExpression = expression
                         },
-                        onDelete: {
-                            modelContext.delete(expression)
-                            try? modelContext.save()
+                        onToggleFavorite: {
+                            toggleFavorite(expression)
                         }
                     )
                 }
@@ -167,6 +167,15 @@ struct MyExpressionsScreen: View {
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 100)
+        }
+    }
+
+    // MARK: - Actions
+
+    private func toggleFavorite(_ expression: Expression) {
+        withAnimation {
+            expression.isFavorite.toggle()
+            try? modelContext.save()
         }
     }
 }
@@ -180,16 +189,12 @@ struct MyExpressionCard: View {
     var currentSpeakingWord: String? = nil
     var onListen: (() -> Void)?
     var onPractice: (() -> Void)?
-    var onDelete: (() -> Void)?
+    var onToggleFavorite: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // Header: Index + English text + Practice count + Favorite
-            HStack(alignment: .top) {
-                Text("\(index). \(expression.english)")
-                    .font(.appBody)
-                    .foregroundColor(.textPrimary)
-
+        VStack(alignment: .leading, spacing: 12) {
+            // Row 1: Badge + Favorite (문장 위 우측 정렬)
+            HStack {
                 Spacer()
 
                 // Practice count badge
@@ -207,14 +212,30 @@ struct MyExpressionCard: View {
                     .cornerRadius(8)
                 }
 
-                // Favorite star
-                Image(systemName: "star.fill")
-                    .font(.system(size: 18))
-                    .foregroundColor(.yellow)
+                // Favorite star toggle button
+                Button {
+                    onToggleFavorite?()
+                } label: {
+                    Image(systemName: expression.isFavorite ? "star.fill" : "star")
+                        .font(.system(size: 18))
+                        .foregroundColor(expression.isFavorite ? .yellow : .textMuted)
+                }
             }
 
-            // Listen button + Accent text with word highlighting
-            HStack(spacing: 12) {
+            // Row 2: Index + English text (전체 너비 사용, 줄바꿈 허용)
+            HStack(alignment: .top, spacing: 8) {
+                Text("\(index).")
+                    .font(.appBody)
+                    .foregroundColor(.textMuted)
+
+                Text(expression.english)
+                    .font(.appBody)
+                    .foregroundColor(.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true) // 줄바꿈 허용
+            }
+
+            // Row 3: Listen button + Accent text (줄바꿈 허용)
+            HStack(alignment: .top, spacing: 12) {
                 Button {
                     onListen?()
                 } label: {
@@ -227,15 +248,15 @@ struct MyExpressionCard: View {
                         .cornerRadius(8)
                 }
 
-                // Accent text with word highlighting (connected speech - no spaces)
-                AccentHighlightText(
-                    accent: expression.formattedAccent,
+                // Accent text with rhythm group highlighting (줄바꿈 허용)
+                RhythmGroupAccentText(
                     originalText: expression.english,
                     highlightedWord: isListening ? currentSpeakingWord : nil
                 )
+                .fixedSize(horizontal: false, vertical: true)
             }
 
-            // Speak button + Last practice result
+            // Row 4: Speak button + Last practice result
             HStack(spacing: 12) {
                 Button {
                     onPractice?()
@@ -254,22 +275,6 @@ struct MyExpressionCard: View {
                     LastPracticeResultView(record: lastRecord)
                 }
             }
-
-            // Delete button
-            HStack {
-                Spacer()
-                Button {
-                    onDelete?()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 12))
-                        Text("삭제")
-                            .font(.appSmall)
-                    }
-                    .foregroundColor(.errorRed)
-                }
-            }
         }
         .padding(16)
         .background(Color.cardBackground)
@@ -279,49 +284,6 @@ struct MyExpressionCard: View {
                 .stroke(Color.textMuted.opacity(0.2), lineWidth: 1)
         )
         .animation(.easeInOut(duration: 0.15), value: currentSpeakingWord)
-    }
-}
-
-// MARK: - Accent Highlight Text (Connected Speech with Word Highlighting)
-
-struct AccentHighlightText: View {
-    let accent: String
-    let originalText: String
-    let highlightedWord: String?
-
-    var body: some View {
-        // Display accent text with highlighting
-        // The accent is already formatted without spaces (connected speech)
-        if let highlighted = highlightedWord?.lowercased(), !highlighted.isEmpty {
-            highlightedAccentText
-        } else {
-            // Show accent without spaces (connected speech)
-            Text(accent)
-                .font(.appSmall)
-                .foregroundColor(.accentCyan)
-        }
-    }
-
-    private var highlightedAccentText: some View {
-        // For now, show the accent with the current word highlighted
-        // TTS gives us words, we need to find them in the accent text
-        let words = originalText.split(separator: " ").map(String.init)
-        let currentWord = highlightedWord?.lowercased() ?? ""
-
-        return HStack(spacing: 0) {
-            ForEach(Array(words.enumerated()), id: \.offset) { index, word in
-                let isHighlighted = word.lowercased().contains(currentWord) ||
-                    currentWord.contains(word.lowercased())
-
-                // Get formatted word from accent
-                let formattedWord = AccentFormatter.shared.formatWord(word, isFirstWord: index == 0)
-
-                Text(formattedWord)
-                    .font(.appSmall)
-                    .foregroundColor(isHighlighted ? .accentMint : .accentCyan)
-                    .fontWeight(isHighlighted ? .bold : .regular)
-            }
-        }
     }
 }
 

@@ -7,8 +7,10 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct UpcomingSchedulesView: View {
+    @Environment(\.modelContext) private var modelContext
     let schedules: [Schedule]
     let onScheduleTap: (Schedule) -> Void
 
@@ -94,8 +96,24 @@ struct UpcomingSchedulesView: View {
             VStack(spacing: 8) {
                 ForEach(dateGroup.schedules) { schedule in
                     scheduleRow(schedule: schedule)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button(role: .destructive) {
+                                deleteSchedule(schedule)
+                            } label: {
+                                Label("삭제", systemImage: "trash")
+                            }
+                        }
                 }
             }
+        }
+    }
+
+    // MARK: - Actions
+
+    private func deleteSchedule(_ schedule: Schedule) {
+        withAnimation {
+            modelContext.delete(schedule)
+            try? modelContext.save()
         }
     }
 

@@ -37,6 +37,12 @@
 //  - PracticeRecord 저장 로직 추가 (updateWordProgress)
 //  - Try Again 시 expression 전달
 //
+//  2025-02-01 수정사항:
+//  - 인라인 듣기/말하기 버튼 추가 (StressComparisonCard 아래)
+//  - TTSService 연동: Listen 버튼으로 기대 발음 청취
+//  - AudioRecordingService 연동: Speak 버튼으로 즉시 녹음
+//  - 녹음 후 자동 재분석 및 결과 업데이트
+//
 
 import SwiftUI
 import SwiftData
@@ -45,7 +51,6 @@ struct ResultScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Binding var selectedTab: Tab
-    @State private var showPractice = false
     @State private var hasUpdatedWord = false
     @State private var isAnalyzing = true
     @State private var pronunciationScore: LocalPronunciationScore?
@@ -55,6 +60,12 @@ struct ResultScreen: View {
     @State private var spokenStressResult: SpokenStressResult?
     @State private var expectedAccent: String = ""
     @State private var recognizedText: String = ""
+
+    // TTS and Recording for inline practice
+    @State private var ttsService = TTSService()
+    @State private var recordingService = AudioRecordingService()
+    @State private var isInlineRecording = false
+    @State private var isReanalyzing = false
 
     // Input data
     var word: Word?
@@ -102,13 +113,6 @@ struct ResultScreen: View {
             }
         }
         .accessibilityIdentifier(ResultScreenIdentifiers.screenContainer)
-        .fullScreenCover(isPresented: $showPractice) {
-            PracticeScreen(
-                selectedTab: $selectedTab,
-                word: word,
-                expression: practiceResult?.expression
-            )
-        }
         .task {
             print("📊 ResultScreen: .task started")
             await analyzeRecording()
@@ -141,112 +145,209 @@ struct ResultScreen: View {
     // MARK: - Result View
 
     private var resultView: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 24) {
-                // Header
-                HStack {
-                    Text("Result")
-                        .font(.appTitle)
-                        .foregroundColor(.textPrimary)
-                        .accessibilityIdentifier(ResultScreenIdentifiers.titleLabel)
+        VStack(spacing: 0) {
+            // Fixed Header
+            HStack {
+                Text("Result")
+                    .font(.appTitle)
+                    .foregroundColor(.textPrimary)
+                    .accessibilityIdentifier(ResultScreenIdentifiers.titleLabel)
 
-                    Spacer()
+                Spacer()
 
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text("\u{2715}")
-                            .font(.system(size: 20))
-                            .foregroundColor(.textMuted)
-                    }
-                    .accessibilityIdentifier(ResultScreenIdentifiers.closeButton)
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 60)
-
-                // Score Circle
-                ScoreCircleView(
-                    score: overallScore,
-                    fluencyScore: fluencyScore,
-                    accuracyScore: accuracyScore
-                )
-                .accessibilityIdentifier(ResultScreenIdentifiers.scoreCircleContainer)
-
-                // Feedback Section
-                if let feedback = pronunciationScore?.feedback, !feedback.isEmpty {
-                    feedbackSection(feedback: feedback)
-                }
-
-                // Stress Comparison Card
-                StressComparisonCard(
-                    expectedAccent: expectedAccent,
-                    spokenStressResult: spokenStressResult,
-                    wordScores: pronunciationScore?.wordScores ?? []
-                )
-                .accessibilityIdentifier(ResultScreenIdentifiers.stressCard)
-                .padding(.horizontal, 24)
-
-                // Word by Word
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Word by word")
-                        .font(.appCaption)
+                Button {
+                    dismiss()
+                } label: {
+                    Text("\u{2715}")
+                        .font(.system(size: 20))
                         .foregroundColor(.textMuted)
-                        .accessibilityIdentifier(ResultScreenIdentifiers.wordByWordLabel)
+                }
+                .accessibilityIdentifier(ResultScreenIdentifiers.closeButton)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 60)
+            .padding(.bottom, 16)
+            .background(Color.appBackground)
 
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(Array(displayWords.enumerated()), id: \.offset) { index, word in
-                                WordChipView(word: word, score: displayWordScores[index])
-                                    .accessibilityIdentifier("\(ResultScreenIdentifiers.wordChip)\(index)")
+            // Scrollable Content
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 24) {
+                    // Score Circle
+                    ScoreCircleView(
+                        score: overallScore,
+                        fluencyScore: fluencyScore,
+                        accuracyScore: accuracyScore
+                    )
+                    .accessibilityIdentifier(ResultScreenIdentifiers.scoreCircleContainer)
+
+                    // Feedback Section
+                    if let feedback = pronunciationScore?.feedback, !feedback.isEmpty {
+                        feedbackSection(feedback: feedback)
+                    }
+
+                    // Stress Comparison Card with inline practice buttons
+                    StressComparisonCard(
+                        originalText: practiceResult?.expectedPhrase ?? word?.expression ?? "",
+                        expectedAccent: expectedAccent,
+                        spokenStressResult: spokenStressResult,
+                        wordScores: pronunciationScore?.wordScores ?? [],
+                        // TTS callbacks
+                        isSpeaking: ttsService.isSpeaking,
+                        currentSpeakingWord: ttsService.isSpeaking ? ttsService.currentWord : nil,
+                        onListenTap: { playTTS() },
+                        // Recording callbacks
+                        isRecording: isInlineRecording,
+                        isAnalyzing: isReanalyzing,
+                        onRecordPress: { startInlineRecording() },
+                        onRecordRelease: { stopInlineRecordingAndReanalyze() }
+                    )
+                    .accessibilityIdentifier(ResultScreenIdentifiers.stressCard)
+                    .padding(.horizontal, 24)
+
+
+                    // Word by Word
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Word by word")
+                            .font(.appCaption)
+                            .foregroundColor(.textMuted)
+                            .accessibilityIdentifier(ResultScreenIdentifiers.wordByWordLabel)
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(Array(displayWords.enumerated()), id: \.offset) { index, word in
+                                    WordChipView(word: word, score: displayWordScores[index])
+                                        .accessibilityIdentifier("\(ResultScreenIdentifiers.wordChip)\(index)")
+                                }
                             }
                         }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 24)
 
-                Spacer()
-                    .frame(height: 40)
+                    Spacer()
+                        .frame(height: 40)
 
-                // Action Buttons
-                VStack(spacing: 16) {
-                    // Try Again Button
-                    Button {
-                        showPractice = true
-                    } label: {
-                        Text("Try Again")
-                            .font(.appSubheading)
-                            .foregroundColor(.accentCyan)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 18)
-                            .background(Color.cardBackground)
-                            .cornerRadius(12)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(Color.accentCyan, lineWidth: 1)
-                            )
+                    // Action Buttons
+                    VStack(spacing: 16) {
+                        // Done Button - Navigate to My Expressions
+                        Button {
+                            selectedTab = .myExpressions
+                            dismiss()
+                        } label: {
+                            Text("Done")
+                                .font(.appSubheading)
+                                .foregroundColor(.appBackground)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 18)
+                                .background(Color.accentCyan)
+                                .cornerRadius(12)
+                        }
+                        .accessibilityLabel("Done")
+                        .accessibilityIdentifier(ResultScreenIdentifiers.doneButton)
                     }
-                    .accessibilityLabel("Try Again")
-                    .accessibilityIdentifier(ResultScreenIdentifiers.tryAgainButton)
-
-                    // Done Button
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text("Done")
-                            .font(.appSubheading)
-                            .foregroundColor(.appBackground)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 18)
-                            .background(Color.accentCyan)
-                            .cornerRadius(12)
-                    }
-                    .accessibilityLabel("Done")
-                    .accessibilityIdentifier(ResultScreenIdentifiers.doneButton)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 40)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 40)
             }
+        }
+    }
+
+    // MARK: - TTS Playback
+
+    private func playTTS() {
+        if ttsService.isSpeaking {
+            ttsService.stop()
+        } else {
+            let textToSpeak = practiceResult?.expectedPhrase ?? word?.expression ?? ""
+            ttsService.speak(textToSpeak)
+        }
+    }
+
+    // MARK: - Inline Recording
+
+    private func startInlineRecording() {
+        // Stop TTS if playing
+        ttsService.stop()
+
+        // Reset for new recording
+        isInlineRecording = true
+        recordingService.startRecording()
+        print("🎤 ResultScreen: Inline recording started")
+    }
+
+    private func stopInlineRecordingAndReanalyze() {
+        isInlineRecording = false
+        recordingService.stopRecording()
+        isReanalyzing = true
+
+        print("🎤 ResultScreen: Inline recording stopped, starting reanalysis...")
+
+        // Capture recording data
+        let samples = recordingService.recordedSamples
+        let sampleRate = Double(recordingService.recordedSampleRate)
+        let recordingURL = recordingService.getRecordingURL()
+        let duration = recordingService.getRecordingDuration()
+
+        Task {
+            await reanalyzeRecording(
+                recordingURL: recordingURL,
+                samples: samples,
+                sampleRate: sampleRate,
+                duration: duration
+            )
+        }
+    }
+
+    private func reanalyzeRecording(
+        recordingURL: URL?,
+        samples: [Float],
+        sampleRate: Double,
+        duration: TimeInterval
+    ) async {
+        let expectedPhrase = practiceResult?.expectedPhrase ?? word?.expression ?? ""
+
+        // Speech recognition
+        var newRecognizedText = expectedPhrase
+        if let url = recordingURL {
+            if let speechResult = await speechService.recognizeFromFile(url: url) {
+                newRecognizedText = speechResult.transcription
+                print("✅ ResultScreen: Reanalysis recognized: \"\(newRecognizedText)\"")
+            }
+        }
+
+        // Calculate new score
+        var speechResult: LocalSpeechResult?
+        if let url = recordingURL {
+            speechResult = await speechService.recognizeFromFile(url: url)
+        }
+        let newScore = ScoringService.calculateScore(
+            expectedPhrase: expectedPhrase,
+            recognitionResult: speechResult,
+            recordingDuration: duration
+        )
+
+        // Analyze stress pattern
+        var newStressResult: SpokenStressResult = .empty
+        if !samples.isEmpty {
+            newStressResult = SpokenStressAnalyzer.shared.analyzeStress(
+                samples: samples,
+                sampleRate: Int(sampleRate),
+                recognizedText: newRecognizedText
+            )
+            print("🎵 ResultScreen: Reanalysis stress: \(newStressResult.accentNotation)")
+        }
+
+        // Update UI on main thread
+        await MainActor.run {
+            pronunciationScore = newScore
+            spokenStressResult = newStressResult
+            recognizedText = newRecognizedText
+            isReanalyzing = false
+
+            // Clear samples
+            recordingService.clearRecordedSamples()
+
+            print("📊 ResultScreen: Reanalysis complete - Score: \(newScore.overallScore)%")
         }
     }
 
@@ -562,172 +663,127 @@ struct ScoreCircleView: View {
     }
 }
 
-// MARK: - Stress Comparison Card
+// MARK: - Stress Comparison Card (MYPlanner Style + Waveform)
 
 struct StressComparisonCard: View {
+    var originalText: String  // 원본 문장 (단어 분리용)
     var expectedAccent: String
     var spokenStressResult: SpokenStressResult?
     var wordScores: [LocalWordScore]
 
-    // Parse expected accent to get stress levels
-    private var expectedStressLevels: [StressLevel] {
-        parseAccentToStressLevels(expectedAccent)
+    // TTS callbacks (Listen button)
+    var isSpeaking: Bool = false
+    var currentSpeakingWord: String? = nil  // 현재 발음 중인 단어 (하이라이팅용)
+    var onListenTap: (() -> Void)?
+
+    // Recording callbacks (Speak button - hold to record)
+    var isRecording: Bool = false
+    var isAnalyzing: Bool = false
+    var onRecordPress: (() -> Void)?
+    var onRecordRelease: (() -> Void)?
+
+    // 원본 문장에서 단어 추출
+    private var originalWords: [String] {
+        originalText
+            .components(separatedBy: .whitespaces)
+            .filter { !$0.isEmpty }
+            .map { $0.trimmingCharacters(in: .punctuationCharacters) }
     }
 
-    // Get spoken stress levels from SpokenStressAnalyzer
+    // 단어별 expected accent (AccentFormatter 로직 사용)
+    private var wordAccents: [String] {
+        originalWords.map { word in
+            AccentFormatter.shared.formatWord(word)
+        }
+    }
+
+    // 단어별 expected stress level
+    private var expectedStressLevels: [StressLevel] {
+        wordAccents.map { accent in
+            getStressLevelFromAccent(accent)
+        }
+    }
+
+    // 단어별 spoken stress level (SpokenStressResult에서)
     private var spokenStressLevels: [StressLevel] {
         guard let result = spokenStressResult, !result.syllables.isEmpty else {
-            return []
+            return Array(repeating: .none, count: originalWords.count)
         }
-        return result.syllables.map { $0.stressLevel }
+        // SpokenStressAnalyzer는 단어 단위로 분석하므로 syllables가 단어별로 매핑됨
+        return result.syllables.prefix(originalWords.count).map { $0.stressLevel }
     }
 
-    private var barCount: Int {
-        let maxBars = max(expectedStressLevels.count, spokenStressLevels.count)
-        return min(max(maxBars, 4), 12)
-    }
+    // 단어별 비교 결과
+    private var wordComparisons: [WordStressComparison] {
+        zip(originalWords.indices, originalWords).map { index, word in
+            let expected = index < expectedStressLevels.count ? expectedStressLevels[index] : .none
+            let spoken = index < spokenStressLevels.count ? spokenStressLevels[index] : .none
 
-    // Convert StressLevel to bar height
-    private func heightForStressLevel(_ level: StressLevel) -> CGFloat {
-        switch level {
-        case .primary: return 32
-        case .secondary: return 20
-        case .none: return 10
-        }
-    }
-
-    // Parse accent notation to stress levels
-    // UPPERCASE = primary, «markers» = secondary, lowercase = none
-    private func parseAccentToStressLevels(_ accent: String) -> [StressLevel] {
-        var levels: [StressLevel] = []
-        var currentWord = ""
-        var inSecondary = false
-
-        for char in accent {
-            if char == "«" {
-                // Start of secondary stress marker
-                if !currentWord.isEmpty {
-                    levels.append(stressLevelForWord(currentWord))
-                    currentWord = ""
-                }
-                inSecondary = true
-            } else if char == "»" {
-                // End of secondary stress marker
-                if !currentWord.isEmpty {
-                    levels.append(.secondary)
-                    currentWord = ""
-                }
-                inSecondary = false
-            } else if char == "-" {
-                // Syllable separator
-                if !currentWord.isEmpty {
-                    if inSecondary {
-                        levels.append(.secondary)
-                    } else {
-                        levels.append(stressLevelForWord(currentWord))
-                    }
-                    currentWord = ""
-                }
-            } else if char.isLetter {
-                currentWord.append(char)
-            }
-        }
-
-        // Handle remaining word
-        if !currentWord.isEmpty {
-            if inSecondary {
-                levels.append(.secondary)
+            let matchStatus: StressMatchStatus
+            if expected == spoken {
+                matchStatus = .match
+            } else if abs(expected.rawValue - spoken.rawValue) == 1 {
+                matchStatus = .close
             } else {
-                levels.append(stressLevelForWord(currentWord))
+                matchStatus = .mismatch
             }
-        }
 
-        return levels
-    }
-
-    private func stressLevelForWord(_ word: String) -> StressLevel {
-        let uppercaseCount = word.filter { $0.isUppercase }.count
-        let totalCount = word.count
-
-        if totalCount == 0 { return .none }
-
-        let ratio = Double(uppercaseCount) / Double(totalCount)
-        if ratio >= 0.5 {
-            return .primary
-        } else {
-            return .none
+            return WordStressComparison(
+                word: word,
+                expectedAccent: index < wordAccents.count ? wordAccents[index] : word,
+                spokenAccent: formatSpokenWord(word, stress: spoken),
+                expectedStress: expected,
+                spokenStress: spoken,
+                matchStatus: matchStatus
+            )
         }
     }
 
-    private func colorForStressMatch(expected: StressLevel, spoken: StressLevel) -> Color {
-        if expected == spoken {
-            return .accentMint  // Match
-        } else if abs(expected.rawValue - spoken.rawValue) == 1 {
-            return .warningYellow  // Close
-        } else {
-            return Color(hex: "FF9933")  // Mismatch
-        }
+    // 리듬 그룹 (기능어 + 내용어를 연결)
+    private var expectedRhythmGroups: [RhythmGroup] {
+        RhythmGroupBuilder.buildGroups(from: wordComparisons)
+    }
+
+    private var spokenRhythmGroups: [RhythmGroup] {
+        RhythmGroupBuilder.buildSpokenGroups(from: wordComparisons)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            // Title
             Text("Stress Pattern Comparison")
                 .font(.appBodyMedium)
                 .foregroundColor(.textPrimary)
                 .accessibilityIdentifier(ResultScreenIdentifiers.stressTitle)
 
-            // Expected stress pattern
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Expected")
-                        .font(.appSmall)
-                        .foregroundColor(.textMuted)
-                    Spacer()
-                    Text(expectedAccent.isEmpty ? "-" : expectedAccent)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundColor(.textMuted)
-                        .lineLimit(1)
-                }
-                .accessibilityIdentifier(ResultScreenIdentifiers.expectedLabel)
+            // Expected Section (MYPlanner 스타일 - 단어별 강세 표시)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Expected")
+                    .font(.appSmall)
+                    .foregroundColor(.textMuted)
+                    .accessibilityIdentifier(ResultScreenIdentifiers.expectedLabel)
 
-                HStack(spacing: 6) {
-                    ForEach(0..<barCount, id: \.self) { index in
-                        let level = index < expectedStressLevels.count ? expectedStressLevels[index] : .none
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(Color.accentCyan)
-                            .frame(width: 16, height: heightForStressLevel(level))
-                            .accessibilityIdentifier("\(ResultScreenIdentifiers.expectedBar)\(index)")
-                    }
-                }
-                .frame(height: 32, alignment: .bottom)
+                // 단어별 강세 하이라이팅
+                expectedAccentView
             }
 
-            // Your speech stress pattern
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Your speech")
-                        .font(.appSmall)
-                        .foregroundColor(.textMuted)
-                    Spacer()
-                    Text(spokenStressResult?.accentNotation ?? "-")
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundColor(.textMuted)
-                        .lineLimit(1)
-                }
-                .accessibilityIdentifier(ResultScreenIdentifiers.yourSpeechLabel)
+            // Waveform Style Comparison (개선안 3)
+            waveformComparison
 
-                HStack(spacing: 6) {
-                    ForEach(0..<barCount, id: \.self) { index in
-                        let spokenLevel = index < spokenStressLevels.count ? spokenStressLevels[index] : .none
-                        let expectedLevel = index < expectedStressLevels.count ? expectedStressLevels[index] : .none
+            // Your Speech Section (MYPlanner 스타일)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Your speech")
+                    .font(.appSmall)
+                    .foregroundColor(.textMuted)
+                    .accessibilityIdentifier(ResultScreenIdentifiers.yourSpeechLabel)
 
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(colorForStressMatch(expected: expectedLevel, spoken: spokenLevel))
-                            .frame(width: 16, height: heightForStressLevel(spokenLevel))
-                            .accessibilityIdentifier("\(ResultScreenIdentifiers.actualBar)\(index)")
-                    }
-                }
-                .frame(height: 32, alignment: .bottom)
+                // 사용자 발음 강세 표시
+                spokenAccentView
+            }
+
+            // Word-by-word Feedback (개선안 4)
+            if wordComparisons.contains(where: { $0.matchStatus != .match }) {
+                wordFeedbackSection
             }
 
             // Legend
@@ -743,6 +799,237 @@ struct StressComparisonCard: View {
         .cornerRadius(12)
     }
 
+    // MARK: - Expected Accent View (리듬 그룹 기반 - 기능어+내용어 연결 표시)
+    /// 리듬 그룹으로 표시: "couldyou" "PASS" "theSALT" "PLEASE"
+    /// 기능어(could, you, the)는 다음 강세 단어에 붙어서 표시됨
+
+    private var expectedAccentView: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(expectedRhythmGroups) { group in
+                    RhythmGroupText(
+                        group: group,
+                        isHighlighted: group.isHighlighted(currentWord: currentSpeakingWord)
+                    )
+                    .animation(.easeInOut(duration: 0.15), value: currentSpeakingWord)
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.15), value: currentSpeakingWord)
+    }
+
+    /// 현재 TTS에서 발음 중인 단어인지 확인
+    private func isWordHighlighted(_ word: String) -> Bool {
+        guard let speakingWord = currentSpeakingWord, !speakingWord.isEmpty else {
+            return false
+        }
+        // 대소문자 무시하고 비교, 부분 매칭도 허용
+        return speakingWord.lowercased() == word.lowercased() ||
+               word.lowercased().contains(speakingWord.lowercased()) ||
+               speakingWord.lowercased().contains(word.lowercased())
+    }
+
+    /// 파형에서 하이라이트할 단어 인덱스들
+    private var highlightedWordIndices: Set<Int> {
+        guard let speakingWord = currentSpeakingWord, !speakingWord.isEmpty else {
+            return []
+        }
+        var indices = Set<Int>()
+        for (index, comparison) in wordComparisons.enumerated() {
+            if isWordHighlighted(comparison.word) {
+                indices.insert(index)
+            }
+        }
+        return indices
+    }
+
+    // MARK: - Spoken Accent View (리듬 그룹 기반 - 사용자 발음 표시)
+    /// 사용자 발음을 리듬 그룹으로 표시, 매칭 상태에 따른 색상 구분
+
+    private var spokenAccentView: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(spokenRhythmGroups) { group in
+                    SpokenRhythmGroupText(group: group)
+                }
+            }
+        }
+    }
+
+    // MARK: - Waveform Style Comparison (연속 리듬)
+
+    private var waveformComparison: some View {
+        VStack(spacing: 8) {
+            // Listen Button (Expected 위)
+            if onListenTap != nil {
+                HStack {
+                    Spacer()
+                    MiniListenButton(
+                        isSpeaking: isSpeaking,
+                        isDisabled: isRecording || isAnalyzing,
+                        onTap: { onListenTap?() }
+                    )
+                }
+            }
+
+            // Expected Waveform (위쪽)
+            VStack(alignment: .leading, spacing: 4) {
+                // 단어 레이블 (TTS 하이라이팅 적용)
+                HStack(spacing: 0) {
+                    ForEach(Array(wordComparisons.enumerated()), id: \.offset) { _, comparison in
+                        let isHighlighted = isWordHighlighted(comparison.word)
+                        Text(comparison.word)
+                            .font(.system(size: isHighlighted ? 10 : 9, weight: isHighlighted ? .bold : .regular))
+                            .foregroundColor(isHighlighted ? .accentCyan : .textMuted)
+                            .frame(maxWidth: .infinity)
+                            .scaleEffect(isHighlighted ? 1.1 : 1.0)
+                            .animation(.easeInOut(duration: 0.1), value: isHighlighted)
+                    }
+                }
+
+                // Expected 연속 웨이브 (하이라이팅 포함)
+                ContinuousWaveViewWithHighlight(
+                    stressLevels: wordComparisons.map { $0.expectedStress },
+                    highlightedIndices: highlightedWordIndices,
+                    color: .accentCyan,
+                    label: "Expected"
+                )
+                .accessibilityIdentifier(ResultScreenIdentifiers.expectedLabel)
+            }
+
+            // 비교 아이콘 행
+            HStack(spacing: 0) {
+                ForEach(Array(wordComparisons.enumerated()), id: \.offset) { _, comparison in
+                    Image(systemName: iconForMatchStatus(comparison.matchStatus))
+                        .font(.system(size: 12))
+                        .foregroundColor(colorForMatchStatus(comparison.matchStatus))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            // Your Speech Waveform (아래쪽)
+            VStack(alignment: .leading, spacing: 4) {
+                // Spoken 연속 웨이브 (Match 상태별 색상)
+                ContinuousWaveViewWithColors(
+                    stressLevels: wordComparisons.map { $0.spokenStress },
+                    matchStatuses: wordComparisons.map { $0.matchStatus },
+                    label: "Your speech"
+                )
+                .accessibilityIdentifier(ResultScreenIdentifiers.yourSpeechLabel)
+            }
+
+            // Mini Record Button (Your Speech 아래)
+            if onRecordPress != nil {
+                HStack {
+                    Spacer()
+                    MiniRecordButton(
+                        isRecording: isRecording,
+                        isAnalyzing: isAnalyzing,
+                        isDisabled: isSpeaking,
+                        onPress: { onRecordPress?() },
+                        onRelease: { onRecordRelease?() }
+                    )
+                }
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    // MARK: - Word Feedback Section
+
+    private var wordFeedbackSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(wordComparisons.filter { $0.matchStatus != .match }, id: \.word) { comparison in
+                HStack(spacing: 6) {
+                    Image(systemName: iconForMatchStatus(comparison.matchStatus))
+                        .font(.system(size: 10))
+                        .foregroundColor(colorForMatchStatus(comparison.matchStatus))
+
+                    Text(feedbackMessage(for: comparison))
+                        .font(.system(size: 11))
+                        .foregroundColor(.textSecondary)
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    // MARK: - Helper Functions
+
+    private func getStressLevelFromAccent(_ accent: String) -> StressLevel {
+        let uppercaseCount = accent.filter { $0.isUppercase }.count
+        let letterCount = accent.filter { $0.isLetter }.count
+
+        if letterCount == 0 { return .none }
+
+        // «markers» for secondary
+        if accent.contains("«") || accent.contains("»") {
+            return .secondary
+        }
+
+        let ratio = Double(uppercaseCount) / Double(letterCount)
+        if ratio >= 0.5 {
+            return .primary
+        } else {
+            return .none
+        }
+    }
+
+    private func formatSpokenWord(_ word: String, stress: StressLevel) -> String {
+        switch stress {
+        case .primary:
+            return word.uppercased()
+        case .secondary:
+            return "«\(word.lowercased())»"
+        case .none:
+            return word.lowercased()
+        }
+    }
+
+    private func heightForStressLevel(_ level: StressLevel) -> CGFloat {
+        switch level {
+        case .primary: return 32
+        case .secondary: return 20
+        case .none: return 10
+        }
+    }
+
+    private func colorForMatchStatus(_ status: StressMatchStatus) -> Color {
+        switch status {
+        case .match: return .accentMint
+        case .close: return .warningYellow
+        case .mismatch: return Color(hex: "FF9933")
+        }
+    }
+
+    private func iconForMatchStatus(_ status: StressMatchStatus) -> String {
+        switch status {
+        case .match: return "checkmark.circle.fill"
+        case .close: return "exclamationmark.circle.fill"
+        case .mismatch: return "xmark.circle.fill"
+        }
+    }
+
+    private func feedbackMessage(for comparison: WordStressComparison) -> String {
+        let word = "\"\(comparison.word.capitalized)\""
+        switch (comparison.expectedStress, comparison.spokenStress) {
+        case (.primary, .none):
+            return "\(word) - 강세를 더 세게 발음하세요"
+        case (.primary, .secondary):
+            return "\(word) - 강세가 약간 부족해요"
+        case (.none, .primary):
+            return "\(word) - 강세 없이 약하게 발음하세요"
+        case (.secondary, .primary):
+            return "\(word) - 강세를 조금 줄여보세요"
+        case (.secondary, .none):
+            return "\(word) - 약간의 강세가 필요해요"
+        case (.none, .secondary):
+            return "\(word) - 조금 더 약하게 발음하세요"
+        default:
+            return "\(word) - 강세 패턴을 확인하세요"
+        }
+    }
+
     private func legendItem(color: Color, label: String) -> some View {
         HStack(spacing: 4) {
             Circle()
@@ -751,6 +1038,857 @@ struct StressComparisonCard: View {
             Text(label)
                 .foregroundColor(.textMuted)
         }
+    }
+}
+
+// MARK: - Supporting Types
+
+struct WordStressComparison: Identifiable {
+    let id = UUID()
+    let word: String
+    let expectedAccent: String  // e.g., "DIN-ner"
+    let spokenAccent: String    // e.g., "dinner" or "DINNER"
+    let expectedStress: StressLevel
+    let spokenStress: StressLevel
+    let matchStatus: StressMatchStatus
+}
+
+enum StressMatchStatus {
+    case match
+    case close
+    case mismatch
+}
+
+// MARK: - Accent Styled Text (MYPlanner 스타일)
+/// 대문자는 빨간색/강조색, 소문자는 흐린색으로 표시
+/// Example: "DOIng" → "DOI"(빨강) + "ng"(회색)
+/// isHighlighted가 true면 글자 크기 증가 + 색상 밝게 (TTS 하이라이팅용)
+
+struct AccentStyledText: View {
+    let text: String
+    let baseColor: Color
+    var isHighlighted: Bool = false
+
+    // 하이라이트 시 크기 배율
+    private let highlightScale: CGFloat = 1.3
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(text.enumerated()), id: \.offset) { _, char in
+                Text(String(char))
+                    .font(.system(
+                        size: fontSize(for: char),
+                        weight: fontWeight(for: char)
+                    ))
+                    .foregroundColor(charColor(char))
+            }
+        }
+    }
+
+    private func fontSize(for char: Character) -> CGFloat {
+        let baseSize: CGFloat = char.isUppercase ? 15 : 13
+        return isHighlighted ? baseSize * highlightScale : baseSize
+    }
+
+    private func fontWeight(for char: Character) -> Font.Weight {
+        if isHighlighted {
+            return .bold
+        }
+        return char.isUppercase ? .bold : .regular
+    }
+
+    private func charColor(_ char: Character) -> Color {
+        if isHighlighted {
+            // 하이라이트 시 전체 밝게 (opacity 1.0)
+            return baseColor
+        } else if char.isUppercase {
+            // 대문자는 원래 색상 (opacity 0.6)
+            return baseColor.opacity(0.6)
+        } else if char == "«" || char == "»" {
+            return baseColor.opacity(0.3)
+        } else {
+            // 소문자는 더 흐리게 (opacity 0.3)
+            return baseColor.opacity(0.3)
+        }
+    }
+}
+
+// MARK: - Rhythm Group (리듬 그룹 - 기능어와 내용어를 연결하여 자연스러운 발음 표시)
+/// English function words that typically attach to content words
+/// 기능어(function words): 문법적 역할을 하는 약하게 발음되는 단어들
+/// 내용어(content words): 의미를 담는 강하게 발음되는 단어들
+
+enum FunctionWords {
+    /// 일반적인 기능어 목록 (약하게 발음됨)
+    static let list: Set<String> = [
+        // Articles (관사)
+        "a", "an", "the",
+        // Pronouns (대명사)
+        "i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them",
+        "my", "your", "his", "her", "its", "our", "their",
+        // Prepositions (전치사)
+        "to", "for", "of", "in", "on", "at", "by", "with", "from", "as",
+        // Auxiliaries (조동사)
+        "can", "could", "will", "would", "shall", "should", "may", "might", "must",
+        "do", "does", "did", "have", "has", "had", "be", "am", "is", "are", "was", "were",
+        // Conjunctions (접속사)
+        "and", "or", "but", "so", "if", "that", "when", "while", "because",
+        // Others
+        "not", "just", "about"
+    ]
+
+    /// 단어가 기능어인지 확인
+    static func isFunctionWord(_ word: String) -> Bool {
+        list.contains(word.lowercased().trimmingCharacters(in: .punctuationCharacters))
+    }
+}
+
+/// 리듬 그룹 - 연속으로 발음되는 단어들의 묶음
+struct RhythmGroup: Identifiable {
+    let id = UUID()
+    let words: [WordStressInfo]
+
+    /// 그룹 내에서 가장 강한 강세 레벨
+    var dominantStress: StressLevel {
+        words.map(\.stressLevel).max(by: { $0.rawValue < $1.rawValue }) ?? .none
+    }
+
+    /// 그룹이 하이라이트되어야 하는지 (TTS 재생 중)
+    func isHighlighted(currentWord: String?) -> Bool {
+        guard let current = currentWord?.lowercased(), !current.isEmpty else { return false }
+        return words.contains { word in
+            word.text.lowercased() == current ||
+            word.text.lowercased().contains(current) ||
+            current.contains(word.text.lowercased())
+        }
+    }
+}
+
+struct WordStressInfo {
+    let text: String
+    let stressLevel: StressLevel
+    let matchStatus: StressMatchStatus?
+}
+
+/// 리듬 그룹 생성기
+enum RhythmGroupBuilder {
+    /// 단어 배열을 리듬 그룹으로 분할
+    /// 규칙: 기능어들은 다음에 오는 내용어(강세 단어)에 붙음
+    /// 예: "Could you pass the salt please" → [couldyou] [PASS] [theSALT] [PLEASE]
+    static func buildGroups(from comparisons: [WordStressComparison]) -> [RhythmGroup] {
+        var groups: [RhythmGroup] = []
+        var currentGroupWords: [WordStressInfo] = []
+
+        for comparison in comparisons {
+            let isFunctionWord = FunctionWords.isFunctionWord(comparison.word)
+            let hasStress = comparison.expectedStress == .primary || comparison.expectedStress == .secondary
+
+            let wordInfo = WordStressInfo(
+                text: comparison.word,
+                stressLevel: comparison.expectedStress,
+                matchStatus: comparison.matchStatus
+            )
+
+            if isFunctionWord && !hasStress {
+                // 기능어: 현재 그룹에 추가 (다음 강세 단어에 붙음)
+                currentGroupWords.append(wordInfo)
+            } else {
+                // 내용어/강세 단어: 현재 축적된 기능어들과 함께 그룹 생성
+                currentGroupWords.append(wordInfo)
+                groups.append(RhythmGroup(words: currentGroupWords))
+                currentGroupWords = []
+            }
+        }
+
+        // 남은 기능어들이 있으면 마지막 그룹으로 추가
+        if !currentGroupWords.isEmpty {
+            groups.append(RhythmGroup(words: currentGroupWords))
+        }
+
+        return groups
+    }
+
+    /// Spoken stress용 리듬 그룹 생성
+    static func buildSpokenGroups(from comparisons: [WordStressComparison]) -> [RhythmGroup] {
+        var groups: [RhythmGroup] = []
+        var currentGroupWords: [WordStressInfo] = []
+
+        for comparison in comparisons {
+            let isFunctionWord = FunctionWords.isFunctionWord(comparison.word)
+            let hasStress = comparison.spokenStress == .primary || comparison.spokenStress == .secondary
+
+            let wordInfo = WordStressInfo(
+                text: comparison.word,
+                stressLevel: comparison.spokenStress,
+                matchStatus: comparison.matchStatus
+            )
+
+            // Expected 기준으로 그룹화 (같은 구조 유지)
+            let expectedHasStress = comparison.expectedStress == .primary || comparison.expectedStress == .secondary
+
+            if isFunctionWord && !expectedHasStress {
+                currentGroupWords.append(wordInfo)
+            } else {
+                currentGroupWords.append(wordInfo)
+                groups.append(RhythmGroup(words: currentGroupWords))
+                currentGroupWords = []
+            }
+        }
+
+        if !currentGroupWords.isEmpty {
+            groups.append(RhythmGroup(words: currentGroupWords))
+        }
+
+        return groups
+    }
+}
+
+// MARK: - Rhythm Group Text View (리듬 그룹 단위로 표시 - 글자 크기 + Opacity 기반)
+/// 연결된 단어들을 하나의 그룹으로 표시 (기능어 + 내용어)
+/// 하이라이트 시 배경 대신 글자 크기와 opacity로 표현
+/// Example: "couldyou" "PASS" "theSALT" "PLEASE"
+
+struct RhythmGroupText: View {
+    let group: RhythmGroup
+    var isHighlighted: Bool = false
+
+    // 하이라이트 시 크기 배율
+    private let highlightScale: CGFloat = 1.25
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(group.words.enumerated()), id: \.offset) { _, wordInfo in
+                Text(displayText(for: wordInfo))
+                    .font(.system(size: fontSize(for: wordInfo), weight: fontWeight(for: wordInfo)))
+                    .foregroundColor(textColor(for: wordInfo))
+            }
+        }
+    }
+
+    private func displayText(for info: WordStressInfo) -> String {
+        switch info.stressLevel {
+        case .primary:
+            return info.text.uppercased()
+        case .secondary:
+            return info.text.capitalized
+        case .none:
+            return info.text.lowercased()
+        }
+    }
+
+    private func fontSize(for info: WordStressInfo) -> CGFloat {
+        let baseSize: CGFloat = switch info.stressLevel {
+        case .primary: 18
+        case .secondary: 15
+        case .none: 12
+        }
+        return isHighlighted ? baseSize * highlightScale : baseSize
+    }
+
+    private func fontWeight(for info: WordStressInfo) -> Font.Weight {
+        if isHighlighted {
+            switch info.stressLevel {
+            case .primary: return .heavy
+            case .secondary: return .bold
+            case .none: return .medium
+            }
+        }
+        switch info.stressLevel {
+        case .primary: return .bold
+        case .secondary: return .semibold
+        case .none: return .light
+        }
+    }
+
+    private func textColor(for info: WordStressInfo) -> Color {
+        if isHighlighted {
+            // 하이라이트 시: 밝은 민트색
+            return .accentMint
+        }
+
+        // 강세 레벨에 따른 색상 + opacity
+        switch info.stressLevel {
+        case .primary:
+            return .accentCyan  // 밝은 시안
+        case .secondary:
+            return .accentCyan.opacity(0.65)  // 약간 흐린 시안
+        case .none:
+            return .textMuted.opacity(0.6)  // 흐린 회색
+        }
+    }
+}
+
+// MARK: - Spoken Rhythm Group Text View (사용자 발음 리듬 그룹)
+/// 매칭 상태에 따른 색상 표시
+
+struct SpokenRhythmGroupText: View {
+    let group: RhythmGroup
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(group.words.enumerated()), id: \.offset) { _, wordInfo in
+                Text(displayText(for: wordInfo))
+                    .font(.system(size: fontSize(for: wordInfo), weight: fontWeight(for: wordInfo)))
+                    .foregroundColor(textColor(for: wordInfo))
+            }
+        }
+        .padding(.horizontal, 2)
+        .padding(.vertical, 2)
+    }
+
+    private func displayText(for info: WordStressInfo) -> String {
+        switch info.stressLevel {
+        case .primary:
+            return info.text.uppercased()
+        case .secondary:
+            return info.text.capitalized
+        case .none:
+            return info.text.lowercased()
+        }
+    }
+
+    private func fontSize(for info: WordStressInfo) -> CGFloat {
+        switch info.stressLevel {
+        case .primary: return 18
+        case .secondary: return 15
+        case .none: return 12
+        }
+    }
+
+    private func fontWeight(for info: WordStressInfo) -> Font.Weight {
+        switch info.stressLevel {
+        case .primary: return .bold
+        case .secondary: return .semibold
+        case .none: return .light
+        }
+    }
+
+    private func textColor(for info: WordStressInfo) -> Color {
+        guard let status = info.matchStatus else { return .textMuted }
+        switch status {
+        case .match:
+            return .accentMint
+        case .close:
+            return .warningYellow
+        case .mismatch:
+            return Color(hex: "FF9933")
+        }
+    }
+}
+
+// MARK: - Word Stress Text (학습 효율 강화 - 단어별 크기/색상으로 강세 표시)
+/// 강세 단어는 크고 밝게, 비강세 단어는 작고 흐리게 표시
+/// Example: "could you PASS the SALT PLEASE" → could(작음), you(작음), PASS(큼), the(작음), SALT(큼), PLEASE(큼)
+
+struct WordStressText: View {
+    let word: String
+    let stressLevel: StressLevel
+    var isHighlighted: Bool = false
+
+    var body: some View {
+        Text(displayText)
+            .font(.system(size: fontSize, weight: fontWeight))
+            .foregroundColor(textColor)
+    }
+
+    // 강세 레벨에 따른 표시 텍스트
+    private var displayText: String {
+        switch stressLevel {
+        case .primary:
+            return word.uppercased()
+        case .secondary:
+            return word.capitalized
+        case .none:
+            return word.lowercased()
+        }
+    }
+
+    // 강세 레벨에 따른 글자 크기
+    private var fontSize: CGFloat {
+        let baseSize: CGFloat = switch stressLevel {
+        case .primary: 18
+        case .secondary: 15
+        case .none: 13
+        }
+        return isHighlighted ? baseSize * 1.2 : baseSize
+    }
+
+    // 강세 레벨에 따른 글자 두께
+    private var fontWeight: Font.Weight {
+        if isHighlighted {
+            return .bold
+        }
+        switch stressLevel {
+        case .primary: return .bold
+        case .secondary: return .semibold
+        case .none: return .regular
+        }
+    }
+
+    // 강세 레벨에 따른 색상
+    private var textColor: Color {
+        if isHighlighted {
+            return .accentMint  // 하이라이트 시 밝은 민트색
+        }
+        switch stressLevel {
+        case .primary:
+            return .accentCyan  // 강세: 밝은 시안
+        case .secondary:
+            return .accentCyan.opacity(0.7)  // 중간 강세: 약간 흐린 시안
+        case .none:
+            return .textMuted  // 비강세: 흐린 회색
+        }
+    }
+}
+
+// MARK: - Spoken Word Stress Text (사용자 발음 - 매칭 상태에 따른 색상)
+/// 사용자가 발음한 강세 패턴을 표시, 기대 강세와 비교하여 색상 구분
+
+struct SpokenWordStressText: View {
+    let word: String
+    let stressLevel: StressLevel
+    let matchStatus: StressMatchStatus
+
+    var body: some View {
+        Text(displayText)
+            .font(.system(size: fontSize, weight: fontWeight))
+            .foregroundColor(textColor)
+    }
+
+    // 강세 레벨에 따른 표시 텍스트
+    private var displayText: String {
+        switch stressLevel {
+        case .primary:
+            return word.uppercased()
+        case .secondary:
+            return word.capitalized
+        case .none:
+            return word.lowercased()
+        }
+    }
+
+    // 강세 레벨에 따른 글자 크기
+    private var fontSize: CGFloat {
+        switch stressLevel {
+        case .primary: return 18
+        case .secondary: return 15
+        case .none: return 13
+        }
+    }
+
+    // 강세 레벨에 따른 글자 두께
+    private var fontWeight: Font.Weight {
+        switch stressLevel {
+        case .primary: return .bold
+        case .secondary: return .semibold
+        case .none: return .regular
+        }
+    }
+
+    // 매칭 상태에 따른 색상
+    private var textColor: Color {
+        switch matchStatus {
+        case .match:
+            return .accentMint  // 일치: 밝은 민트
+        case .close:
+            return .warningYellow  // 근접: 노란색
+        case .mismatch:
+            return Color(hex: "FF9933")  // 불일치: 주황색
+        }
+    }
+}
+
+// MARK: - Continuous Wave View With Highlight (TTS 하이라이팅 지원)
+/// 강세 패턴을 연속된 파형으로 시각화하며, 특정 구간 하이라이트 가능
+
+struct ContinuousWaveViewWithHighlight: View {
+    let stressLevels: [StressLevel]
+    var highlightedIndices: Set<Int> = []
+    let color: Color
+    let label: String
+
+    var body: some View {
+        GeometryReader { geometry in
+            let totalWidth = geometry.size.width
+            let segmentWidth = totalWidth / CGFloat(max(stressLevels.count, 1))
+
+            Canvas { context, size in
+                let centerY = size.height / 2
+                let maxAmplitude = size.height / 2 - 4
+
+                // 각 세그먼트별로 그리기 (하이라이트 구간 구분)
+                for (index, level) in stressLevels.enumerated() {
+                    let isHighlighted = highlightedIndices.contains(index)
+                    let segmentColor = isHighlighted ? Color.accentMint : color
+                    let amplitude = amplitudeForLevel(level, maxAmplitude: maxAmplitude)
+                    let startX = CGFloat(index) * segmentWidth
+                    let endX = startX + segmentWidth
+                    let midX = (startX + endX) / 2
+
+                    // 이전/다음 진폭 계산
+                    let prevAmplitude: CGFloat = index > 0
+                        ? amplitudeForLevel(stressLevels[index - 1], maxAmplitude: maxAmplitude) * 0.5
+                        : amplitude * 0.2
+
+                    let nextAmplitude: CGFloat = index < stressLevels.count - 1
+                        ? amplitudeForLevel(stressLevels[index + 1], maxAmplitude: maxAmplitude) * 0.5
+                        : amplitude * 0.2
+
+                    // 웨이브 경로
+                    var path = Path()
+                    path.move(to: CGPoint(x: startX, y: centerY - prevAmplitude))
+                    path.addQuadCurve(
+                        to: CGPoint(x: midX, y: centerY - amplitude),
+                        control: CGPoint(x: startX + segmentWidth * 0.3, y: centerY - amplitude * 0.8)
+                    )
+                    path.addQuadCurve(
+                        to: CGPoint(x: endX, y: centerY - nextAmplitude),
+                        control: CGPoint(x: endX - segmentWidth * 0.3, y: centerY - amplitude * 0.8)
+                    )
+
+                    // 채우기 경로
+                    var fillPath = path
+                    fillPath.addLine(to: CGPoint(x: endX, y: centerY))
+                    fillPath.addLine(to: CGPoint(x: startX, y: centerY))
+                    fillPath.closeSubpath()
+
+                    let fillOpacity: Double = isHighlighted ? 0.4 : 0.2
+                    let strokeWidth: CGFloat = isHighlighted ? 3.0 : 2.0
+
+                    context.fill(fillPath, with: .color(segmentColor.opacity(fillOpacity)))
+                    context.stroke(path, with: .color(segmentColor), lineWidth: strokeWidth)
+
+                    // 강세 포인트 (primary만)
+                    if level == .primary {
+                        let pointSize: CGFloat = isHighlighted ? 10 : 8
+                        let pointRect = CGRect(x: midX - pointSize/2, y: centerY - amplitude - pointSize/2, width: pointSize, height: pointSize)
+                        context.fill(Circle().path(in: pointRect), with: .color(segmentColor))
+                    }
+                }
+
+                // 중앙 기준선
+                var baseLine = Path()
+                baseLine.move(to: CGPoint(x: 0, y: centerY))
+                baseLine.addLine(to: CGPoint(x: totalWidth, y: centerY))
+                context.stroke(baseLine, with: .color(color.opacity(0.3)), lineWidth: 1)
+            }
+        }
+        .frame(height: 50)
+    }
+
+    private func amplitudeForLevel(_ level: StressLevel, maxAmplitude: CGFloat) -> CGFloat {
+        switch level {
+        case .primary: return maxAmplitude
+        case .secondary: return maxAmplitude * 0.5
+        case .none: return maxAmplitude * 0.15
+        }
+    }
+}
+
+// MARK: - Continuous Wave View (연속 리듬 웨이브)
+/// 강세 패턴을 연속된 파형으로 시각화
+
+struct ContinuousWaveView: View {
+    let stressLevels: [StressLevel]
+    let color: Color
+    let label: String
+
+    var body: some View {
+        GeometryReader { geometry in
+            let totalWidth = geometry.size.width
+            let segmentWidth = totalWidth / CGFloat(max(stressLevels.count, 1))
+
+            Canvas { context, size in
+                let centerY = size.height / 2
+                let maxAmplitude = size.height / 2 - 4
+
+                var path = Path()
+                path.move(to: CGPoint(x: 0, y: centerY))
+
+                for (index, level) in stressLevels.enumerated() {
+                    let amplitude = amplitudeForLevel(level, maxAmplitude: maxAmplitude)
+                    let startX = CGFloat(index) * segmentWidth
+                    let endX = startX + segmentWidth
+
+                    // 각 단어 구간에 대해 부드러운 곡선 생성
+                    let midX = (startX + endX) / 2
+
+                    // 이전 레벨과 현재 레벨을 연결하는 베지어 곡선
+                    let prevAmplitude: CGFloat
+                    if index > 0 {
+                        prevAmplitude = amplitudeForLevel(stressLevels[index - 1], maxAmplitude: maxAmplitude)
+                    } else {
+                        prevAmplitude = amplitude * 0.3
+                    }
+
+                    // 상승 곡선
+                    path.addQuadCurve(
+                        to: CGPoint(x: midX, y: centerY - amplitude),
+                        control: CGPoint(x: startX + segmentWidth * 0.25, y: centerY - prevAmplitude)
+                    )
+
+                    // 하강 곡선
+                    let nextAmplitude: CGFloat
+                    if index < stressLevels.count - 1 {
+                        nextAmplitude = amplitudeForLevel(stressLevels[index + 1], maxAmplitude: maxAmplitude)
+                    } else {
+                        nextAmplitude = amplitude * 0.3
+                    }
+
+                    path.addQuadCurve(
+                        to: CGPoint(x: endX, y: centerY - nextAmplitude * 0.5),
+                        control: CGPoint(x: endX - segmentWidth * 0.25, y: centerY - amplitude)
+                    )
+                }
+
+                // 웨이브 아래 영역 채우기
+                var fillPath = path
+                fillPath.addLine(to: CGPoint(x: totalWidth, y: centerY))
+                fillPath.addLine(to: CGPoint(x: 0, y: centerY))
+                fillPath.closeSubpath()
+
+                context.fill(fillPath, with: .color(color.opacity(0.2)))
+
+                // 웨이브 선 그리기
+                context.stroke(path, with: .color(color), lineWidth: 2)
+
+                // 강세 포인트 표시
+                for (index, level) in stressLevels.enumerated() {
+                    if level == .primary {
+                        let amplitude = amplitudeForLevel(level, maxAmplitude: maxAmplitude)
+                        let x = CGFloat(index) * segmentWidth + segmentWidth / 2
+                        let y = centerY - amplitude
+
+                        // 강세 점
+                        let pointRect = CGRect(x: x - 4, y: y - 4, width: 8, height: 8)
+                        context.fill(Circle().path(in: pointRect), with: .color(color))
+                    }
+                }
+
+                // 중앙 기준선
+                var baseLine = Path()
+                baseLine.move(to: CGPoint(x: 0, y: centerY))
+                baseLine.addLine(to: CGPoint(x: totalWidth, y: centerY))
+                context.stroke(baseLine, with: .color(color.opacity(0.3)), lineWidth: 1)
+            }
+        }
+        .frame(height: 50)
+    }
+
+    private func amplitudeForLevel(_ level: StressLevel, maxAmplitude: CGFloat) -> CGFloat {
+        switch level {
+        case .primary: return maxAmplitude
+        case .secondary: return maxAmplitude * 0.5
+        case .none: return maxAmplitude * 0.15
+        }
+    }
+}
+
+// MARK: - Continuous Wave View With Colors (매치 상태별 색상)
+
+struct ContinuousWaveViewWithColors: View {
+    let stressLevels: [StressLevel]
+    let matchStatuses: [StressMatchStatus]
+    let label: String
+
+    var body: some View {
+        GeometryReader { geometry in
+            let totalWidth = geometry.size.width
+            let segmentWidth = totalWidth / CGFloat(max(stressLevels.count, 1))
+
+            Canvas { context, size in
+                let centerY = size.height / 2
+                let maxAmplitude = size.height / 2 - 4
+
+                // 각 세그먼트를 개별적으로 그리기 (색상별로)
+                for (index, level) in stressLevels.enumerated() {
+                    let color = colorForStatus(index < matchStatuses.count ? matchStatuses[index] : .mismatch)
+                    let amplitude = amplitudeForLevel(level, maxAmplitude: maxAmplitude)
+                    let startX = CGFloat(index) * segmentWidth
+                    let endX = startX + segmentWidth
+                    let midX = (startX + endX) / 2
+
+                    // 이전/다음 진폭 계산
+                    let prevAmplitude: CGFloat = index > 0
+                        ? amplitudeForLevel(stressLevels[index - 1], maxAmplitude: maxAmplitude) * 0.5
+                        : amplitude * 0.2
+
+                    let nextAmplitude: CGFloat = index < stressLevels.count - 1
+                        ? amplitudeForLevel(stressLevels[index + 1], maxAmplitude: maxAmplitude) * 0.5
+                        : amplitude * 0.2
+
+                    // 웨이브 경로
+                    var path = Path()
+                    path.move(to: CGPoint(x: startX, y: centerY - prevAmplitude))
+                    path.addQuadCurve(
+                        to: CGPoint(x: midX, y: centerY - amplitude),
+                        control: CGPoint(x: startX + segmentWidth * 0.3, y: centerY - amplitude * 0.8)
+                    )
+                    path.addQuadCurve(
+                        to: CGPoint(x: endX, y: centerY - nextAmplitude),
+                        control: CGPoint(x: endX - segmentWidth * 0.3, y: centerY - amplitude * 0.8)
+                    )
+
+                    // 채우기 경로
+                    var fillPath = path
+                    fillPath.addLine(to: CGPoint(x: endX, y: centerY))
+                    fillPath.addLine(to: CGPoint(x: startX, y: centerY))
+                    fillPath.closeSubpath()
+
+                    context.fill(fillPath, with: .color(color.opacity(0.25)))
+                    context.stroke(path, with: .color(color), lineWidth: 2.5)
+
+                    // 강세 포인트 (primary만)
+                    if level == .primary {
+                        let pointRect = CGRect(x: midX - 4, y: centerY - amplitude - 4, width: 8, height: 8)
+                        context.fill(Circle().path(in: pointRect), with: .color(color))
+                    }
+                }
+
+                // 중앙 기준선
+                var baseLine = Path()
+                baseLine.move(to: CGPoint(x: 0, y: centerY))
+                baseLine.addLine(to: CGPoint(x: totalWidth, y: centerY))
+                context.stroke(baseLine, with: .color(Color.strokeDark), lineWidth: 1)
+            }
+        }
+        .frame(height: 50)
+    }
+
+    private func amplitudeForLevel(_ level: StressLevel, maxAmplitude: CGFloat) -> CGFloat {
+        switch level {
+        case .primary: return maxAmplitude
+        case .secondary: return maxAmplitude * 0.5
+        case .none: return maxAmplitude * 0.15
+        }
+    }
+
+    private func colorForStatus(_ status: StressMatchStatus) -> Color {
+        switch status {
+        case .match: return .accentMint
+        case .close: return .warningYellow
+        case .mismatch: return Color(hex: "FF9933")
+        }
+    }
+}
+
+// MARK: - Array Safe Subscript Extension
+
+extension Array {
+    subscript(safe index: Int) -> Element? {
+        return indices.contains(index) ? self[index] : nil
+    }
+}
+
+// MARK: - Mini Listen Button (작은 듣기 버튼)
+
+struct MiniListenButton: View {
+    let isSpeaking: Bool
+    var isDisabled: Bool = false
+    var onTap: () -> Void
+
+    var body: some View {
+        Button {
+            onTap()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: isSpeaking ? "stop.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 10))
+                Text(isSpeaking ? "Stop" : "Listen")
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundColor(isSpeaking ? .accentOrange : .accentCyan)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(
+                (isSpeaking ? Color.accentOrange : Color.accentCyan)
+                    .opacity(0.15)
+            )
+            .cornerRadius(12)
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(
+                        isSpeaking ? Color.accentOrange : Color.accentCyan,
+                        lineWidth: 1
+                    )
+            )
+        }
+        .disabled(isDisabled)
+        .opacity(isDisabled ? 0.5 : 1.0)
+    }
+}
+
+// MARK: - Mini Record Button (홀드하여 녹음)
+
+struct MiniRecordButton: View {
+    let isRecording: Bool
+    var isAnalyzing: Bool = false
+    var isDisabled: Bool = false
+    var onPress: () -> Void
+    var onRelease: () -> Void
+
+    @State private var isPressed = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if isAnalyzing {
+                ProgressView()
+                    .progressViewStyle(CircularProgressViewStyle(tint: .accentMint))
+                    .scaleEffect(0.6)
+                    .frame(width: 12, height: 12)
+                Text("Analyzing...")
+                    .font(.system(size: 11, weight: .medium))
+            } else {
+                ZStack {
+                    // Recording pulse
+                    if isRecording {
+                        Circle()
+                            .fill(Color.white.opacity(0.4))
+                            .frame(width: 14, height: 14)
+                            .scaleEffect(isRecording ? 1.3 : 1.0)
+                            .animation(
+                                .easeInOut(duration: 0.5).repeatForever(autoreverses: true),
+                                value: isRecording
+                            )
+                    }
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 8, height: 8)
+                }
+                Text(isRecording ? "Recording..." : "Hold to Speak")
+                    .font(.system(size: 11, weight: .medium))
+            }
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(isRecording ? Color.accentRecording : Color.accentMint)
+                .shadow(
+                    color: isRecording ? Color.accentRecording.opacity(0.5) : Color.clear,
+                    radius: isRecording ? 6 : 0
+                )
+        )
+        .scaleEffect(isPressed ? 0.95 : 1.0)
+        .animation(.spring(response: 0.2, dampingFraction: 0.6), value: isPressed)
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in
+                    guard !isDisabled && !isAnalyzing else { return }
+                    if !isPressed {
+                        isPressed = true
+                        onPress()
+                    }
+                }
+                .onEnded { _ in
+                    guard !isDisabled && !isAnalyzing else { return }
+                    isPressed = false
+                    onRelease()
+                }
+        )
+        .disabled(isDisabled || isAnalyzing)
+        .opacity((isDisabled || isAnalyzing) ? 0.7 : 1.0)
     }
 }
 

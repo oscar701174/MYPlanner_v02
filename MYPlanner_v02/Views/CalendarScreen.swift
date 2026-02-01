@@ -138,7 +138,23 @@ struct CalendarScreen: View {
                 ScheduleCardView(schedule: schedule) {
                     selectedSchedule = schedule
                 }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(role: .destructive) {
+                        deleteSchedule(schedule)
+                    } label: {
+                        Label("삭제", systemImage: "trash")
+                    }
+                }
             }
+        }
+    }
+
+    // MARK: - Actions
+
+    private func deleteSchedule(_ schedule: Schedule) {
+        withAnimation {
+            modelContext.delete(schedule)
+            try? modelContext.save()
         }
     }
 

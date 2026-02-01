@@ -135,6 +135,19 @@ class TTSService: NSObject {
 
         stop()
 
+        // 오디오 세션을 재생 모드로 설정 (스피커 출력 최대화)
+        do {
+            try AVAudioSession.sharedInstance().setCategory(
+                .playback,
+                mode: .default,
+                options: [.defaultToSpeaker]
+            )
+            try AVAudioSession.sharedInstance().setActive(true)
+            print("🔊 [TTSService] Audio session configured for playback")
+        } catch {
+            print("🔊 [TTSService] Audio session error: \(error)")
+        }
+
         currentText = text
         speakingText = text
         let utterance: AVSpeechUtterance = AVSpeechUtterance(string: text)

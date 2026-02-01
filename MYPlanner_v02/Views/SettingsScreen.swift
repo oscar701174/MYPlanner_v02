@@ -22,6 +22,10 @@ struct SettingsScreen: View {
     @AppStorage("dailyGoalEnabled") private var dailyGoalEnabled = false
     @AppStorage("reminderTimeInterval") private var reminderTimeInterval: Double = 32400 // 9:00 AM
 
+    // Clear Data Result
+    @State private var showClearDataResult = false
+    @State private var clearDataSuccess = false
+
     private var selectedProvider: Binding<AIServiceProvider> {
         Binding(
             get: { AIServiceProvider(rawValue: selectedProviderRaw) ?? .alan },
@@ -52,6 +56,8 @@ struct SettingsScreen: View {
                 // Content
                 ScrollView {
                     VStack(spacing: 24) {
+                        ProfileSectionView()
+
                         AIServiceSectionView(
                             selectedProvider: selectedProvider,
                             apiKey: $apiKey
@@ -81,6 +87,16 @@ struct SettingsScreen: View {
         .accessibilityIdentifier(SettingsScreenIdentifiers.screenContainer)
         .onAppear {
             loadAPIKey()
+        }
+        .alert(
+            clearDataSuccess ? "삭제 완료" : "삭제 실패",
+            isPresented: $showClearDataResult
+        ) {
+            Button("확인", role: .cancel) { }
+        } message: {
+            Text(clearDataSuccess
+                 ? "모든 데이터가 성공적으로 삭제되었습니다."
+                 : "데이터 삭제 중 오류가 발생했습니다. 다시 시도해 주세요.")
         }
     }
 
@@ -118,22 +134,37 @@ struct SettingsScreen: View {
 
     private func clearAllData() {
         do {
+            // Delete all SwiftData models
             try modelContext.delete(model: Word.self)
             try modelContext.delete(model: PracticeSession.self)
+            try modelContext.delete(model: Schedule.self)
+            try modelContext.delete(model: Expression.self)
+            try modelContext.delete(model: PracticeRecord.self)
+            try modelContext.delete(model: CustomCategory.self)
 
-            // Clear UserDefaults
-            let domain = Bundle.main.bundleIdentifier!
-            UserDefaults.standard.removePersistentDomain(forName: domain)
-
-            // Reset to defaults
+            // Reset settings (preserve onboarding status and user name)
             selectedProviderRaw = AIServiceProvider.alan.rawValue
             practiceReminderEnabled = false
             dailyGoalEnabled = false
             reminderTimeInterval = 32400
 
+            // Clear API keys
+            for provider in AIServiceProvider.allCases {
+                UserDefaults.standard.removeObject(forKey: "apiKey_\(provider.rawValue)")
+            }
             apiKey = ""
+
+            // Re-initialize default categories
+            let categoryService = CategoryService(modelContext: modelContext)
+            categoryService.initializeDefaultCategories()
+
+            print("✅ All data cleared successfully")
+            clearDataSuccess = true
+            showClearDataResult = true
         } catch {
-            print("Failed to clear data: \(error)")
+            print("❌ Failed to clear data: \(error)")
+            clearDataSuccess = false
+            showClearDataResult = true
         }
     }
 }

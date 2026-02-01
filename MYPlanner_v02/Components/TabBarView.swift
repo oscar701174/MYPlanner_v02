@@ -95,6 +95,8 @@ struct TabBarIcon: View {
             StarIcon(isSelected: isSelected)
         case .progress:
             ChartIcon(isSelected: isSelected)
+        case .settings:
+            SettingsIcon(isSelected: isSelected)
         }
     }
 }
@@ -146,6 +148,16 @@ struct ChartIcon: View {
                 .fill(isSelected ? Color.accentCyan : Color.textMuted)
                 .frame(width: 5, height: 20)
         }
+    }
+}
+
+struct SettingsIcon: View {
+    let isSelected: Bool
+
+    var body: some View {
+        Image(systemName: isSelected ? "gearshape.fill" : "gearshape")
+            .font(.system(size: 22))
+            .foregroundColor(isSelected ? Color.accentCyan : Color.textMuted)
     }
 }
 

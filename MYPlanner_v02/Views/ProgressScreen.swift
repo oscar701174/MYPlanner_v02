@@ -31,7 +31,6 @@ import SwiftData
 
 struct ProgressScreen: View {
     @Binding var selectedTab: Tab
-    @State private var showSettingsScreen = false
 
     // SwiftData 쿼리 - 최신순 정렬
     @Query(sort: \PracticeSession.timestamp, order: .reverse)
@@ -67,33 +66,23 @@ struct ProgressScreen: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Content (iOS provides the status bar)
+                // Fixed Header (스크롤해도 고정)
+                HStack {
+                    Text("Progress")
+                        .font(.appTitle)
+                        .foregroundColor(.textPrimary)
+                        .accessibilityIdentifier(ProgressScreenIdentifiers.titleLabel)
+
+                    Spacer()
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 16)
+                .padding(.bottom, 12)
+                .background(Color.appBackground)
+
+                // Scrollable Content
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 24) {
-                        // Header
-                        HStack {
-                            Text("Progress")
-                                .font(.appTitle)
-                                .foregroundColor(.textPrimary)
-                                .accessibilityIdentifier(ProgressScreenIdentifiers.titleLabel)
-
-                            Spacer()
-
-                            Button {
-                                showSettingsScreen = true
-                            } label: {
-                                Image(systemName: "gearshape.fill")
-                                    .font(.system(size: 18))
-                                    .foregroundColor(.textMuted)
-                                    .frame(width: 36, height: 36)
-                                    .background(Color.cardBackground)
-                                    .clipShape(Circle())
-                            }
-                            .accessibilityIdentifier(ProgressScreenIdentifiers.settingsButton)
-                        }
-                        .padding(.horizontal, 24)
-                        .padding(.top, 16)
-
                         // Stats Card
                         StatsCardView(
                             totalPractices: totalPractices,
@@ -115,6 +104,7 @@ struct ProgressScreen: View {
                         Spacer()
                             .frame(height: 40)
                     }
+                    .padding(.top, 12)
                 }
 
                 // Tab Bar
@@ -125,9 +115,6 @@ struct ProgressScreen: View {
             }
         }
         .accessibilityIdentifier(ProgressScreenIdentifiers.screenContainer)
-        .fullScreenCover(isPresented: $showSettingsScreen) {
-            SettingsScreen()
-        }
     }
 
     // MARK: - Helper Methods

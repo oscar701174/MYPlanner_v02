@@ -13,7 +13,8 @@
 //  주요 기능:
 //  - 시간대별 인사말 표시 (Good morning/afternoon/evening)
 //  - 오늘의 표현 카드 표시
-//  - Calendar, Words 섹션으로 이동
+//  - 주간 일정 표시 (Weekly Schedule)
+//  - Calendar 섹션으로 이동
 //
 //  포함된 컴포넌트:
 //  - ExpressionCardView: 오늘의 표현 카드
@@ -32,7 +33,9 @@ struct HomeScreen: View {
     @Binding var selectedTab: Tab
     @State private var selectedSchedule: Schedule?
     @State private var showCalendarScreen = false
-    @State private var showMyWordsScreen = false
+
+    // User name from AppStorage
+    @AppStorage("userName") private var userName: String = "Friend"
 
     // SwiftData 쿼리 - 오늘 이후의 일정을 날짜순으로
     @Query(sort: \Schedule.date, order: .forward)
@@ -48,8 +51,17 @@ struct HomeScreen: View {
         allSchedules.first { $0.isUpcoming }
     }
 
-    // User name (can be dynamic)
-    let userName: String = "Oscar"
+    /// 이번 주 일정 (오늘부터 7일)
+    private var weeklySchedules: [Schedule] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let weekEnd = calendar.date(byAdding: .day, value: 7, to: today) ?? today
+
+        return allSchedules.filter { schedule in
+            let scheduleDate = calendar.startOfDay(for: schedule.date)
+            return scheduleDate >= today && scheduleDate < weekEnd
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -58,21 +70,29 @@ struct HomeScreen: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 0) {
-                // Content (iOS provides the status bar)
+                // Fixed Header (스크롤해도 고정)
+                VStack(alignment: .leading, spacing: 8) {
+                    // Title
+                    Text("Home")
+                        .font(.appSubheading)
+                        .foregroundColor(.textPrimary)
+                        .accessibilityIdentifier(HomeScreenIdentifiers.titleLabel)
+
+                    // Greeting
+                    Text(greetingText)
+                        .font(.appTitle)
+                        .foregroundColor(.textPrimary)
+                        .accessibilityIdentifier(HomeScreenIdentifiers.greetingLabel)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+                .background(Color.appBackground)
+
+                // Scrollable Content
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
-                        // Title
-                        Text("Home")
-                            .font(.appSubheading)
-                            .foregroundColor(.textPrimary)
-                            .accessibilityIdentifier(HomeScreenIdentifiers.titleLabel)
-
-                        // Greeting
-                        Text(greetingText)
-                            .font(.appTitle)
-                            .foregroundColor(.textPrimary)
-                            .accessibilityIdentifier(HomeScreenIdentifiers.greetingLabel)
-
                         // Subtitle
                         Text("Today's expressions")
                             .font(.appHeading)
@@ -99,20 +119,15 @@ struct HomeScreen: View {
                             .accessibilityIdentifier(HomeScreenIdentifiers.expressionCard)
                         }
 
-                        // Calendar Section
-                        SectionRowView(
-                            icon: "📅",
-                            title: "Calendar",
-                            accessibilityID: HomeScreenIdentifiers.calendarSection,
-                            action: { showCalendarScreen = true }
-                        )
-
-                        // Words Section
-                        SectionRowView(
-                            icon: "📝",
-                            title: "Words",
-                            accessibilityID: HomeScreenIdentifiers.wordsSection,
-                            action: { showMyWordsScreen = true }
+                        // Weekly Schedule Section
+                        WeeklyScheduleSection(
+                            schedules: weeklySchedules,
+                            onScheduleTap: { schedule in
+                                selectedSchedule = schedule
+                            },
+                            onViewAllTap: {
+                                showCalendarScreen = true
+                            }
                         )
 
                         Spacer()
@@ -133,23 +148,11 @@ struct HomeScreen: View {
         }
         .accessibilityIdentifier(HomeScreenIdentifiers.screenContainer)
         .fullScreenCover(item: $selectedSchedule) { schedule in
-            // 일정에 표현이 있으면 첫 번째 표현으로 연습
-            if let expression = schedule.expressions.first {
-                PracticeScreen(
-                    selectedTab: $selectedTab,
-                    word: nil,
-                    expression: expression
-                )
-            } else {
-                // 표현이 없으면 일정 상세 화면으로 (표현 생성 유도)
-                ScheduleDetailView(schedule: schedule)
-            }
+            // 일정 상세 화면으로 이동 (표현 목록에서 연습 선택 가능)
+            ScheduleDetailView(schedule: schedule)
         }
         .fullScreenCover(isPresented: $showCalendarScreen) {
             CalendarScreen()
-        }
-        .fullScreenCover(isPresented: $showMyWordsScreen) {
-            MyWordsScreen()
         }
     }
 
@@ -175,6 +178,158 @@ struct HomeScreen: View {
 #Preview {
     HomeScreen(selectedTab: .constant(.home))
         .modelContainer(for: [Schedule.self, Expression.self], inMemory: true)
+}
+
+// MARK: - Weekly Schedule Section
+
+struct WeeklyScheduleSection: View {
+    let schedules: [Schedule]
+    var onScheduleTap: ((Schedule) -> Void)?
+    var onViewAllTap: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            // Header
+            HStack {
+                Text("This Week")
+                    .font(.appHeading)
+                    .foregroundColor(.textSecondary)
+
+                Spacer()
+
+                Button {
+                    onViewAllTap?()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 12))
+                        Text("Schedule")
+                            .font(.appSmall)
+                    }
+                    .foregroundColor(.accentCyan)
+                }
+            }
+
+            if schedules.isEmpty {
+                // 일정 없음
+                HStack {
+                    Image(systemName: "calendar")
+                        .foregroundColor(.textMuted)
+                    Text("No schedules this week")
+                        .font(.appBody)
+                        .foregroundColor(.textMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .background(Color.cardBackground)
+                .cornerRadius(12)
+            } else {
+                // 주간 일정 리스트
+                VStack(spacing: 8) {
+                    ForEach(schedules.prefix(5)) { schedule in
+                        WeeklyScheduleRow(schedule: schedule) {
+                            onScheduleTap?(schedule)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Weekly Schedule Row
+
+struct WeeklyScheduleRow: View {
+    let schedule: Schedule
+    var onTap: (() -> Void)?
+
+    private var dayText: String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(schedule.date) {
+            return "Today"
+        } else if calendar.isDateInTomorrow(schedule.date) {
+            return "Tomorrow"
+        } else {
+            let formatter = DateFormatter()
+            formatter.dateFormat = "E"  // "Mon", "Tue", etc.
+            return formatter.string(from: schedule.date)
+        }
+    }
+
+    private var dateText: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "M/d"
+        return formatter.string(from: schedule.date)
+    }
+
+    private var timeText: String {
+        schedule.date.formatted(date: .omitted, time: .shortened)
+    }
+
+    var body: some View {
+        Button {
+            onTap?()
+        } label: {
+            HStack(spacing: 12) {
+                // 날짜/요일
+                VStack(spacing: 2) {
+                    Text(dayText)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(schedule.isToday ? .accentCyan : .textMuted)
+                    Text(dateText)
+                        .font(.system(size: 10))
+                        .foregroundColor(.textMuted)
+                }
+                .frame(width: 50)
+
+                // 카테고리 아이콘
+                Image(systemName: schedule.categoryIcon)
+                    .font(.system(size: 14))
+                    .foregroundColor(schedule.categoryColor)
+                    .frame(width: 24)
+
+                // 일정 정보
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(schedule.title)
+                        .font(.appBodyMedium)
+                        .foregroundColor(.textPrimary)
+                        .lineLimit(1)
+
+                    HStack(spacing: 4) {
+                        Text(timeText)
+                            .font(.appSmall)
+                            .foregroundColor(.textMuted)
+
+                        if !schedule.expressions.isEmpty {
+                            Text("•")
+                                .foregroundColor(.textMuted)
+                            Text("\(schedule.expressions.count) expressions")
+                                .font(.appSmall)
+                                .foregroundColor(.accentCyan)
+                        }
+                    }
+                }
+
+                Spacer()
+
+                // 화살표
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12))
+                    .foregroundColor(.textMuted)
+            }
+            .padding(12)
+            .background(Color.cardBackground)
+            .cornerRadius(10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(
+                        schedule.isToday ? Color.accentCyan.opacity(0.3) : Color.clear,
+                        lineWidth: 1
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
 }
 
 // MARK: - Empty Schedule Card View
